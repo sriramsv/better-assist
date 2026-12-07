@@ -25,6 +25,7 @@ class Backend:
     render_llm: Llm
     render_prompt: str
     limiter: RateLimiter
+    resolver: Any = None  # resolve.Resolver; describes the effective provider for /providers
 
 
 def _err(status: int, message: str) -> web.Response:
@@ -89,3 +90,12 @@ async def handle_render(request: web.Request, backend: Backend, user: str) -> we
         _LOGGER.debug("client disconnected during render")
     await resp.write_eof()
     return resp
+
+
+async def handle_providers(request: web.Request, backend: Backend, user: str) -> web.Response:
+    """Which providers are discovered and chosen; never includes keys or URLs."""
+    if not backend.limiter.allow(user):
+        return _err(429, "rate limit exceeded")
+    if backend.resolver is None:
+        return web.json_response({"plan": None, "render": None, "discovered": []}, headers=_NO_STORE)
+    return web.json_response(backend.resolver.describe(), headers=_NO_STORE)

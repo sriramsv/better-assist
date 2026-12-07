@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
-from urllib.parse import urlparse
 
 import voluptuous as vol
 from homeassistant import config_entries
@@ -11,6 +11,9 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from . import const as c
+from .validate import validate_input
+from .discover import build_options, discover
+from .snapshots import entry_snapshots
 
 
 def _text(password: bool = False) -> selector.TextSelector:
@@ -18,19 +21,32 @@ def _text(password: bool = False) -> selector.TextSelector:
     return selector.TextSelector(selector.TextSelectorConfig(type=kind))
 
 
-def _provider() -> selector.SelectSelector:
-    return selector.SelectSelector(selector.SelectSelectorConfig(options=list(c.PROVIDERS), translation_key="provider"))
+MANUAL_LABELS = {"openrouter": "OpenRouter", "omlx": "oMLX (local)", "openai_compatible": "OpenAI-compatible"}
 
 
-def _schema(d: dict[str, Any]) -> vol.Schema:
+def _provider(options: list[dict[str, str]]) -> selector.SelectSelector:
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=[selector.SelectOptionDict(value=o["value"], label=o["label"]) for o in options],
+            custom_value=False,
+        )
+    )
+
+
+def provider_options(hass: Any, stored: Iterable[str] = ()) -> list[dict[str, str]]:
+    found = discover(entry_snapshots(hass)) if hass is not None else []
+    return build_options(found, MANUAL_LABELS, stored)
+
+
+def _schema(d: dict[str, Any], options: list[dict[str, str]]) -> vol.Schema:
     def opt(key: str) -> vol.Optional:
         return vol.Optional(key, default=d.get(key, c.DEFAULTS[key]))
 
     return vol.Schema(
         {
-            opt(c.CONF_PLAN_PROVIDER): _provider(),
+            opt(c.CONF_PLAN_PROVIDER): _provider(options),
             opt(c.CONF_PLAN_MODEL): _text(),
-            opt(c.CONF_RENDER_PROVIDER): _provider(),
+            opt(c.CONF_RENDER_PROVIDER): _provider(options),
             opt(c.CONF_RENDER_MODEL): _text(),
             opt(c.CONF_RENDER_PROMPT): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=list(c.RENDER_PROMPTS), translation_key="render_prompt")
@@ -41,25 +57,8 @@ def _schema(d: dict[str, Any]) -> vol.Schema:
             opt(c.CONF_OMLX_KEY): _text(True),
             opt(c.CONF_COMPAT_URL): _text(),
             opt(c.CONF_COMPAT_KEY): _text(True),
-            opt(c.CONF_SIDEBAR_TITLE): _text(),
-            opt(c.CONF_ADMIN_ONLY): selector.BooleanSelector(),
         }
     )
-
-
-def validate_input(data: dict[str, Any]) -> dict[str, str]:
-    """Structure-only checks; returns {field: error_key}."""
-    errors: dict[str, str] = {}
-    for provider_key, model_key in ((c.CONF_PLAN_PROVIDER, c.CONF_PLAN_MODEL), (c.CONF_RENDER_PROVIDER, c.CONF_RENDER_MODEL)):
-        if not str(data.get(model_key, "")).strip():
-            errors[model_key] = "model_required"
-        url_key = {"openrouter": c.CONF_OPENROUTER_URL, "omlx": c.CONF_OMLX_URL, "openai_compatible": c.CONF_COMPAT_URL}[data[provider_key]]
-        parsed = urlparse(str(data.get(url_key, "")))
-        if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            errors[url_key] = "invalid_url"
-    if not str(data.get(c.CONF_SIDEBAR_TITLE, "")).strip():
-        errors[c.CONF_SIDEBAR_TITLE] = "title_required"
-    return errors
 
 
 class HomelabGenuiFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
@@ -73,7 +72,10 @@ class HomelabGenuiFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
             errors = validate_input(user_input)
             if not errors:
                 return self.async_create_entry(title="Homelab GenUI", data=user_input)
-        return self.async_show_form(step_id="user", data_schema=_schema(user_input or {}), errors=errors)
+        form = user_input or {}
+        stored = [form.get(c.CONF_PLAN_PROVIDER, ""), form.get(c.CONF_RENDER_PROVIDER, "")]
+        schema = _schema(form, provider_options(self.hass, stored))
+        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
 
     @staticmethod
     @callback
@@ -97,4 +99,7 @@ class HomelabGenuiOptions(_OptionsBase):
             errors = validate_input(user_input)
             if not errors:
                 return self.async_create_entry(title="", data=user_input)
-        return self.async_show_form(step_id="init", data_schema=_schema(user_input or current), errors=errors)
+        form = user_input or current
+        stored = [form.get(c.CONF_PLAN_PROVIDER, ""), form.get(c.CONF_RENDER_PROVIDER, "")]
+        schema = _schema(form, provider_options(self.hass, stored))
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

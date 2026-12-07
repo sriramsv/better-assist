@@ -20,6 +20,6 @@ def register_card_js(hass: Any, add_extra_js_url: Callable[[Any, str], None]) ->
     domain_data: MutableMapping[str, Any] = hass.data.setdefault(c.DOMAIN, {})
     if domain_data.get(FLAG):
         return False
-    add_extra_js_url(hass, f"{c.URL_BASE}/{c.PANEL_JS}?v={c.VERSION}")
+    add_extra_js_url(hass, f"{c.URL_BASE}/{c.CARD_JS}?v={c.VERSION}")
     domain_data[FLAG] = True
     return True

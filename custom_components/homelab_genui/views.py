@@ -9,7 +9,7 @@ from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
-from .handlers import Backend, handle_plan, handle_render
+from .handlers import Backend, handle_plan, handle_providers, handle_render
 
 
 def _user(request: web.Request) -> str:
@@ -48,3 +48,14 @@ class RenderView(_Base):
         if backend is None:
             return web.json_response({"error": "not configured"}, status=503)
         return await handle_render(request, backend, _user(request))
+
+
+class ProvidersView(_Base):
+    url = "/api/homelab_genui/providers"
+    name = "api:homelab_genui:providers"
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        backend = self._backend()
+        if backend is None:
+            return web.json_response({"error": "not configured"}, status=503)
+        return await handle_providers(request, backend, _user(request))

@@ -1,91 +1,181 @@
 # Homelab GenUI (Home Assistant custom component)
 
-A sidebar panel named **GenUI** that plans which Home Assistant data to fetch, then renders a dashboard with an LLM.
-The backend (plan and render endpoints) runs inside Home Assistant; no separate server is needed.
+A Lovelace card, `custom:homelab-genui-card`, whose **default interface is chat-style search**: you type a query, entities are
+found with an offline fuzzy search, and a card is rendered only for each match using per-domain templates (lights, switches,
+climate, locks, covers, media players, scenes, sensors, ...). No model, no backend and no network are involved in that mode.
+An optional **Ask AI** mode plans and renders a dashboard with an LLM through the integration's two endpoints.
 
 > **Untested in a real Home Assistant.** The author could only test the pure Python logic with fakes
-> (`pytest`). The HA glue (`__init__.py`, `config_flow.py`, `views.py`, panel registration) has never run in HA.
+> (`pytest`). The HA glue (`__init__.py`, `config_flow.py`, `views.py`) and the card in a real dashboard have never run in HA.
 
 ## Install
 1. Copy `custom_components/homelab_genui/` into `<config>/custom_components/` (or add this repo to HACS as a custom repository).
 2. Restart Home Assistant.
 3. Settings > Devices & services > Add integration > **Homelab GenUI**.
-4. Choose plan/render providers, base URLs, models and API keys (defaults: OpenRouter for planning, oMLX on the LAN for rendering). Sidebar title and "admin only" are in the options.
+4. Leave plan/render provider on **Auto** (default): Ask AI uses the AI integrations already configured in Home Assistant, no keys to type. Or pick one specific model from the dropdown, or a manual provider with its own URL and key. Search works without any of this.
 
-## The panel
-The integration registers a sidebar panel named **GenUI** (url `/homelab-genui`). The JS bundle is a custom element
-`homelab-genui-panel` receiving the standard panel properties `hass`, `narrow`, `route`, `panel`. It is built from
-`src/panel/` and committed at `custom_components/homelab_genui/frontend/homelab-genui-panel.js` (single ES module,
-about 1.0 MB raw / 270 KB gzip); if missing, a warning is logged and the integration still runs (the panel is empty).
-HA loads it as a module via `panel_custom` (`module_url` = `/homelab_genui/homelab-genui-panel.js?v=<version>`), the
-element renders in an open shadow root with its own emotion style cache, MUI portals (dialogs, menus) stay inside it,
-and the theme follows `hass.themes.darkMode` plus HA's CSS variables (`--primary-color`, `--card-background-color`, ...).
-Rebuild after any change under `src/`: `npm run build:panel` (prints raw and gzip size). In narrow mode the panel shows a
-menu button that fires `hass-toggle-menu` so HA's own sidebar opens. The Node-only features (data-source list, render
-model select, server audit log) are replaced by a "Home Assistant: connected" chip and a session-only list of the
-writes performed from this panel. The panel calls, with `hass.fetchWithAuth(hass.hassUrl(path))`:
+
+## Provider: Auto by default (0.4.0)
+**What is discovered.** Loaded, enabled config entries of core AI integrations and their `conversation` subentries:
+`llama_cpp` (entry `base_url`, optional `api_key`; subentry `chat_model`), `open_router` (entry `api_key`, base
+`https://openrouter.ai/api/v1`; subentry `model`), `openai_conversation` (entry `api_key`, base `https://api.openai.com/v1`;
+subentry `chat_model`) and `ollama` (entry `url` -> `<url>/v1`; subentry `model`). Anthropic and Google are not
+OpenAI-compatible and are skipped. An endpoint is usable when its URL is valid http(s) and it has a key or is local
+(private/LAN/loopback host).
+
+**Dropdown.** The plan and render provider selectors list, at form time: `Auto (best available)`, one entry per usable
+discovered model (for example `llama.cpp: Qwen3.6 35B A3B MLX 4bit (local)`, `OpenRouter: <model> (cloud)`), then the
+`Manual:` OpenRouter / oMLX / OpenAI-compatible options. A stored value that no longer exists is shown as
+`Unavailable: <value>` so the form still opens, and at call time it falls back to Auto. Plan/render model fields are now
+optional overrides: empty (or the old 0.3 defaults) means use the discovered model.
+
+**Selection policy (Auto, both roles).** Local sources with the largest parsed model size (`35b` beats `1.5b`), then other
+local sources, then cloud. Deterministic. With a 35B and a 1.5B llama.cpp model plus OpenRouter, both roles use the 35B.
+
+**Fallbacks.** A manual provider with an empty API key falls back to discovery; if nothing usable is found, the error is
+"No AI provider found: add an AI integration in Home Assistant (llama.cpp, OpenRouter, OpenAI, Ollama) or set a provider key
+in this integration's options." A 401/403 from a provider reads "provider rejected the API key (HTTP 401): set the key in the
+integration options or let Home Assistant discover one".
+
+**Privacy.** The discovered endpoint and key are used server-side only and are never sent to the browser. `GET
+/api/homelab_genui/providers` (authenticated) returns only source, title, model and local/usable flags for the effective plan
+and render choice and the discovered list, so the card can show "Using: llama.cpp / Qwen3.6-35B (local)".
+
+## Upgrading to 0.4.0
+Existing entries keep loading. Entries saved with `openrouter` + `omlx` and empty keys (which answered HTTP 401) now fall back
+to discovery automatically. Default providers for new entries are Auto. Restart HA fully after updating
+(`after_dependencies` now lists the discoverable integrations so they load first).
+
+## Upgrading to 0.3.0 (sidebar panel removed)
+The **GenUI** sidebar entry is gone: it disappears after the next HA restart (a full restart, not a reload). Existing config
+entries keep working: the old `sidebar_title` and `admin_only` keys in the stored entry data/options are ignored, never read
+and never cause an error (the options form simply no longer offers them). The bundle is now
+`/homelab_genui/homelab-genui-card.js` (cache-busted with `?v=0.3.0`); no Lovelace resource has to be added or changed.
+
+## The card
+The integration serves `custom_components/homelab_genui/frontend/homelab-genui-card.js` (single ES module, about 1.1 MB raw /
+289 KB gzip, built from `src/card/` with `npm run build:card`) and calls `frontend.add_extra_js_url` for
+`/homelab_genui/homelab-genui-card.js?v=<version>`, so `custom:homelab-genui-card` is defined on every dashboard page and listed
+in the card picker ("Search your entities, get the right card for each result"). If the file is missing a warning is logged.
+Python changes need a full HA restart; HA has no API to remove an extra JS url, so unloading the integration leaves it
+registered (harmless: the bundle never defines an element twice). The card renders in an open shadow root with its own
+emotion cache, MUI dialogs stay inside it, and the theme follows `hass.themes.darkMode` plus HA's CSS variables.
+
+### Search (default)
+Type a query; after 150 ms (or Enter) the card shows one card per matching entity, grouped by domain. Chips show how the query
+was read (domain, state, area, leftover name words) and each chip is removable. Empty query shows suggestion chips; "Show more"
+reveals further hits. Examples:
+
+| Query | Finds |
+|---|---|
+| `lights on in the kitchen` | lights that are on, area Kitchen |
+| `kitchn lamp` | typo tolerant: kitchen lights |
+| `unavailable` | every unavailable entity |
+| `which doors are open` | door contact sensors that are open |
+| `low battery` | battery sensors below 20 % |
+| `bedroom temperature` | temperature sensors in the bedroom |
+| `thermostat`, `locks`, `all lights`, `presence` | by domain |
+
+**Results are real Home Assistant cards.** When HA's `window.loadCardHelpers()` is available (every dashboard), each hit is a native
+Lovelace card created with `createCardElement` (tile with features for lights, switches, fans, locks, covers, climate, media
+players, selects and numbers; scene/script/button tiles that call their service; `sensor`/`gauge` cards with a 24 h graph for
+numeric sensors; plain tiles with more-info for everything else), in a responsive grid grouped by area. Taps, holds, sliders and
+more-info dialogs behave exactly as on a normal dashboard and respect the logged-in user's permissions; this card does not call
+services for them. Results open in a **dropdown** under the search bar (Escape, outside click or clearing closes it;
+ArrowDown moves into the results); set `results: inline` to show them inside the card. Graph words (`graph`, `chart`, `trend`,
+`history`, `last 48h`, `3 days`, `last week`) add one combined `history-graph` card for the matching numeric sensors
+(`temperature graph`, `power last 24h`). Without `loadCardHelpers` (the dev stub page, tests) the card falls back to its own
+Material look-alike cards described below.
+
+Fallback (non-native) rendering uses the preset for its domain: lights grouped by room, switches/fans as toggles, climate (temperature, target
+slider, HVAC mode), locks (state and confirmed Lock/Unlock), covers (open/close/stop, position slider when supported), media
+players (play/pause, volume), scenes/scripts/buttons as buttons, `input_number` sliders, `input_select` selects, sensors as
+KPI/gauge, everything else (binary sensors, people, trackers, automations) as a read-only state tile. Only services in the
+shared act table are ever offered; sensitive ones (locks, covers, scripts) ask for confirmation, and writes go through
+`hass.callService`. If a strict reading finds nothing (for example `front door` when the door is a lock), the words are
+retried as plain name matches.
+
+### Ask AI (optional)
+The header toggle **Search | Ask AI** switches to the LLM chat: composer, suggestion chips, "New" button. It calls, with
+`hass.fetchWithAuth(hass.hassUrl(path))`:
 - `POST /api/homelab_genui/plan` `{"message"}` -> `{"calls":[...]}` (tools: `search_entities`, `get_entity`, `list_areas`)
 - `POST /api/homelab_genui/render` `{"message","results":[...]}` -> streamed openui-lang text
 
-Try the panel without HA: `npm run dev:panel` serves `/dev/panel.html` with a fake `hass` (see the root README).
+**Ask AI needs a provider key** (OpenRouter, or an oMLX / OpenAI-compatible endpoint) configured in the integration; if the call
+fails the card shows "Could not reach Home Assistant" or the error inline. Both endpoints require HA authentication. Limits:
+256 KB body (413), JSON only (415), 10 requests per 10 s per user (429), unknown tools 400. Errors are JSON `{"error": "..."}`.
+The last mode is remembered per card in `sessionStorage` (keys prefixed `homelab-genui:`).
 
-Both require HA authentication. Limits: 256 KB body (413), JSON only (415), 10 requests per 10 s per user (429), unknown tools 400. Errors are JSON `{"error": "..."}`.
-
-## The dashboard card
-The same bundle also defines the Lovelace custom card `custom:homelab-genui-card`: a compact, fixed-height variant of the
-app (optional title row, scrollable output, suggestion chips, composer, a "New" button; no drawer or history). It uses the
-same host mode, write policy and confirm dialog as the panel. No manual Lovelace resource is needed: the integration calls
-`frontend.add_extra_js_url` for `/homelab_genui/homelab-genui-panel.js?v=<version>`, so the card is defined on every
-dashboard page and listed in the card picker. Python changes need a full HA restart (not a reload); HA has no API to remove
-an extra JS url, so unloading the integration leaves it registered (harmless: the bundle never defines an element twice).
-
+### Configuration
 ```yaml
 type: custom:homelab-genui-card
-title: GenUI            # optional, max 60 chars
-height: 520             # optional, 240-1200 px, default 520
-suggestions:            # optional, up to 6 strings of max 80 chars (default: four built-in examples)
-  - which lights are on?
-  - what is unavailable?
+title: Search            # optional, max 60 chars
+mode: search             # optional: search (default) | ask
+domains: [light, switch] # optional, up to 12; restricts what search can return
+query: lights on         # optional, max 80 chars; runs on load
+limit: 24                # optional, 1-100, default 24 results before "Show more"
+height: 520              # optional, 120-2000 px; omit to fill whatever the layout gives the card
+results: dropdown        # optional: dropdown (default) | inline
+exclude_domains: [update]            # optional: hide these domains from results
+exclude_entities: [light.test_lamp]  # optional: hide these entities
+cards:                   # optional: pin a card per domain or entity id (entity wins over domain)
+  climate: thermostat
+suggestions:             # optional, up to 6 strings of max 80 chars (default: lights on, unavailable, low battery, doors open, temperature)
+  - lights on
+  - low battery
 ```
-Invalid options throw a config error in the card editor/dashboard. In sections views the card takes 12 columns.
+Invalid options throw a config error. A visual editor (`ha-form`) offers mode,
+domains, query, limit, title and height, with the optional pinned view under an expandable **Advanced** section.
 
-### Preset cards (offline)
-`preset: light|switch|climate|lock|sensor` turns the card into a fixed-purpose card that is rendered from the entities
-already in the browser (`hass.states`). **Preset cards need no integration backend, no LLM and no network; the integration
-only serves the JS.** They go through the same renderer, component library, write policy and confirm dialog as the chat
-card (locks ask before locking/unlocking). `preset: ask` (the default) is the chat card above. No composer is shown in
-preset mode; the card height is automatic unless `height` is set.
+### Pinning cards (`cards`)
+Keys are a domain (`light`) or an entity id (`light.kitchen_lamp`); the entity pin wins over the domain pin, which wins over the
+built-in default. A value is either a card type or a full card config where the literal `{entity}` is replaced by the entity id
+(plain string substitution, nothing is evaluated). Max 40 pins, 2 KB each, depth 3. Built-in types must be known real card types
+(`tile, thermostat, gauge, sensor, entity, button, entity-button, light, humidifier, media-control, alarm-panel,
+weather-forecast, picture-entity, plant-status`, plus `glance, history-graph, statistics-graph, logbook, markdown, entities,
+picture-glance` in object form); `custom:*` cards (Mushroom, Fluvy, ...) are accepted as is. A pinned custom card that is not
+installed falls back to the default card and shows one "card type X not installed" chip per type.
+
+```yaml
+cards:
+  climate: thermostat                      # shorthand: {type: thermostat, entity: <id>}
+  light:                                   # Mushroom (or a Fluvy card: type: custom:fluvy-...)
+    type: custom:mushroom-light-card
+    entity: "{entity}"
+    show_brightness_control: true
+  sensor: gauge                            # shorthand for every sensor...
+  light.kitchen_lamp: tile                 # ...and one entity override
+exclude_domains: [update]
+exclude_entities: [light.test_lamp]
+```
+The visual editor has a **Pinned cards** row list under **Advanced**.
+
+### Resizing
+In sections views drag the card's handles to any size (the card declares `min_columns: 3`, `min_rows: 1` and no maximum); in masonry
+and panel views it fills the space it gets. Omit `height` to fill the layout, or set a fixed pixel height. The layout can
+also be set per card:
+
+```yaml
+grid_options: { columns: 12, rows: 4 }    # sections view
+layout_options: { grid_columns: 4 }       # alias used by some HA versions
+```
+With no height the card is just the search bar (about 96 px) in dropdown mode and at least 320 px in Ask AI. The result grid uses
+1 column below 320 px, 2 below 560 px and auto-fills above; the header compacts at small widths.
+
+### Pinned static view (optional, advanced)
+`preset: light|switch|climate|lock|sensor` pins the card to a fixed, non-search view built by the same per-domain builders
+(no search box). `preset: ask` is the legacy spelling of `mode: ask` and still works.
 
 ```yaml
 type: custom:homelab-genui-card
 preset: light
-title: Lights
 area: living room       # optional, fuzzy match against area names
 group_by_area: true     # default true for light, false otherwise
-```
-```yaml
-type: custom:homelab-genui-card
-preset: climate
-entities: [climate.hall, climate.bedroom]   # optional, up to 50; exactly these
-```
-```yaml
-type: custom:homelab-genui-card
-preset: sensor
-name: battery           # optional fuzzy name filter, max 80 chars
-columns: 3              # optional 1-6 (default auto)
+columns: 2              # optional 1-6
 limit: 20               # optional 1-100 (default 50)
+entities: [light.a]     # optional, up to 50; exactly these
+name: lamp              # optional fuzzy name filter
 ```
-| preset | shows |
-|---|---|
-| `light` | a Room per area with LightCards (switch, brightness slider) |
-| `switch` | `switch` and `input_boolean` as toggles |
-| `climate` | per thermostat: current temperature, target slider (`climate.set_temperature`), mode select (`climate.set_hvac_mode`) |
-| `lock` | per lock: state tile and a Lock/Unlock button (confirmed) |
-| `sensor` | gauges for battery/humidity, KPI cards (value + unit) for the rest, ordered by device class (or area with `group_by_area`) |
-
-Only entities that exist in Home Assistant are shown; an empty result says "No lights match". Output is deterministic
-(sorted by name). A visual editor (`ha-form`: preset, title, area, entities, name, group by area, columns, limit, height)
-opens from the card picker; YAML works too.
 
 ## Privacy
 Your request and the entity summaries returned by the client tools are sent to the configured LLM provider
@@ -93,16 +183,14 @@ Your request and the entity summaries returned by the client tools are sent to t
 API keys are stored in the HA config entry and scrubbed from errors and logs.
 
 ## First load checklist (verify on first load)
-- The **GenUI** panel appears in the sidebar and renders (not blank). The shadow-DOM styling of MUI (colours, dialogs, drawer) has only been checked in jsdom, never visually in HA. The `panel_custom.async_register_panel` keyword arguments
-  (`webcomponent_name`, `frontend_url_path`, `module_url`, `sidebar_title`, `sidebar_icon`, `require_admin`, `config`)
-  are unverified; they live in one function, `_register_panel` in `__init__.py`.
-- `/api/homelab_genui/plan` returns 200 from the browser (logged in) for a simple message.
-- `/homelab_genui/homelab-genui-panel.js` returns 200 with a JavaScript content-type.
+- The card renders (not blank) in a dashboard and in the card picker. The shadow-DOM styling of MUI (colours, dialogs) has only been checked in jsdom, never visually in HA; neither has the `ha-form` visual editor, including its expandable "Advanced" section.
+- `/homelab_genui/homelab-genui-card.js` returns 200 with a JavaScript content-type.
+- `/api/homelab_genui/plan` returns 200 from the browser (logged in) for a simple message (Ask AI only).
 - Options changes reload the integration (uses `OptionsFlowWithReload` when available, else an update listener).
 
 ## Troubleshooting
-- Empty panel: bundle missing; check the log for the warning, then run `npm run build:panel`.
-- 503 `not configured`: integration not set up or failed to load.
+- Card not found: bundle missing; check the log for the warning, then run `npm run build:card`.
+- 503 `not configured`: integration not set up or failed to load (Ask AI only).
 - Render shows "Render failed": see the cause on the dashboard and the HA log (`custom_components.homelab_genui`).
 - 429: more than 10 requests in 10 seconds.
 - Plan returns `{"calls":[]}`: the model output was unusable and no keyword hint matched; rephrase.

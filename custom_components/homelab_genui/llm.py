@@ -82,7 +82,16 @@ class HttpLlm:
             detail = scrub((await res.text())[:200], self._secrets)
             res.release()
             _LOGGER.warning("LLM responded %s: %s", res.status, detail)
-            raise LlmError(f"llm responded {res.status}", res.status)
+            if res.status in (401, 403):
+                raise LlmError(
+                    f"provider rejected the API key (HTTP {res.status}): set the key in the integration options "
+                    "or let Home Assistant discover one",
+                    res.status,
+                )
+            # The upstream body (scrubbed, short) is what makes a 400/404/507 diagnosable from the card,
+            # because custom integrations are often logged at ERROR only.
+            reason = " ".join(detail.split())[:140]
+            raise LlmError(f"llm responded {res.status}" + (f": {reason}" if reason else ""), res.status)
         return res
 
     async def complete(self, messages: list[Message], timeout: float) -> str:

@@ -3,14 +3,17 @@
 from __future__ import annotations
 
 DOMAIN = "homelab_genui"
-VERSION = "0.2.0"
+VERSION = "0.5.0"
 URL_BASE = "/homelab_genui"
-PANEL_URL_PATH = "homelab-genui"
-PANEL_ELEMENT = "homelab-genui-panel"
-PANEL_JS = "homelab-genui-panel.js"
-PANEL_ICON = "mdi:view-dashboard-edit-outline"
+CARD_JS = "homelab-genui-card.js"
 
-PROVIDERS = ("openrouter", "omlx", "openai_compatible")
+PROVIDERS = ("auto", "openrouter", "omlx", "openai_compatible")
+MANUAL_PROVIDERS = ("openrouter", "omlx", "openai_compatible")
+LEGACY_MODELS = ("", "anthropic/claude-haiku-5.5", "Qwen3.6-35B-A3B-MLX-4bit")
+NO_PROVIDER_MSG = (
+    "No AI provider found: add an AI integration in Home Assistant (llama.cpp, OpenRouter, OpenAI, Ollama) "
+    "or set a provider key in this integration's options."
+)
 RENDER_PROMPTS = ("full", "compact")
 
 CONF_PLAN_PROVIDER = "plan_provider"
@@ -24,23 +27,19 @@ CONF_COMPAT_KEY = "openai_compatible_api_key"
 CONF_PLAN_MODEL = "plan_model"
 CONF_RENDER_MODEL = "render_model"
 CONF_RENDER_PROMPT = "render_prompt"
-CONF_SIDEBAR_TITLE = "sidebar_title"
-CONF_ADMIN_ONLY = "admin_only"
 
 DEFAULTS: dict[str, object] = {
-    CONF_PLAN_PROVIDER: "openrouter",
-    CONF_RENDER_PROVIDER: "omlx",
+    CONF_PLAN_PROVIDER: "auto",
+    CONF_RENDER_PROVIDER: "auto",
     CONF_OPENROUTER_URL: "https://openrouter.ai/api/v1",
     CONF_OPENROUTER_KEY: "",
     CONF_OMLX_URL: "http://localhost:8000/v1",
     CONF_OMLX_KEY: "",
     CONF_COMPAT_URL: "",
     CONF_COMPAT_KEY: "",
-    CONF_PLAN_MODEL: "anthropic/claude-haiku-5.5",
-    CONF_RENDER_MODEL: "Qwen3.6-35B-A3B-MLX-4bit",
+    CONF_PLAN_MODEL: "",
+    CONF_RENDER_MODEL: "",
     CONF_RENDER_PROMPT: "full",
-    CONF_SIDEBAR_TITLE: "GenUI",
-    CONF_ADMIN_ONLY: False,
 }
 
 MAX_CALLS = 6
