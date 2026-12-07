@@ -1,6 +1,6 @@
 {
-  "domain": "homelab_genui",
-  "name": "Homelab GenUI",
+  "domain": "generative_dash",
+  "name": "Generative Dash",
   "codeowners": [],
   "after_dependencies": ["llama_cpp", "open_router", "openai_conversation", "ollama"],
   "config_flow": true,
@@ -10,5 +10,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/OWNER/homelab-genui/issues",
   "requirements": [],
-  "version": "0.5.0"
+  "version": "0.6.0"
 }

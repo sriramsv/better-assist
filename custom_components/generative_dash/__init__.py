@@ -1,4 +1,4 @@
-"""Homelab GenUI: a search-first Lovelace card (plus optional LLM plan/render endpoints for Ask AI)."""
+"""Generative Dash: a search-first Lovelace card (plus optional LLM plan/render endpoints for Ask AI)."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await hass.http.async_register_static_paths([StaticPathConfig(c.URL_BASE, str(_FRONTEND_DIR), False)])
     if not (_FRONTEND_DIR / c.CARD_JS).is_file():
         _LOGGER.warning("%s not found in %s; the card will not load until the frontend is built", c.CARD_JS, _FRONTEND_DIR)
-    register_card_js(hass, frontend.add_extra_js_url)  # defines custom:homelab-genui-card on every dashboard
+    register_card_js(hass, frontend.add_extra_js_url)  # defines custom:generative-dash-card on every dashboard
     if not RELOADS_ITSELF:
         entry.async_on_unload(entry.add_update_listener(_options_updated))
     return True

@@ -1,6 +1,6 @@
-# Homelab GenUI (Home Assistant custom component)
+# Generative Dash (Home Assistant custom component)
 
-A Lovelace card, `custom:homelab-genui-card`, whose **default interface is chat-style search**: you type a query, entities are
+A Lovelace card, `custom:generative-dash-card`, whose **default interface is chat-style search**: you type a query, entities are
 found with an offline fuzzy search, and a card is rendered only for each match using per-domain templates (lights, switches,
 climate, locks, covers, media players, scenes, sensors, ...). No model, no backend and no network are involved in that mode.
 An optional **Ask AI** mode plans and renders a dashboard with an LLM through the integration's two endpoints.
@@ -8,10 +8,16 @@ An optional **Ask AI** mode plans and renders a dashboard with an LLM through th
 > **Untested in a real Home Assistant.** The author could only test the pure Python logic with fakes
 > (`pytest`). The HA glue (`__init__.py`, `config_flow.py`, `views.py`) and the card in a real dashboard have never run in HA.
 
+## Renamed from Homelab GenUI (0.6.0)
+The card and integration were renamed to **Generative Dash**. The HA integration domain changed (`homelab_genui` ->
+`generative_dash`), so an existing "Homelab GenUI" config entry shows as not loaded. Delete it and add "Generative Dash"
+(provider options must be re-entered or left on Auto). Update card YAML to `type: custom:generative-dash-card`, remove the
+old `custom_components/homelab_genui/` folder, then hard refresh the browser. There is no alias for the old names.
+
 ## Install
-1. Copy `custom_components/homelab_genui/` into `<config>/custom_components/` (or add this repo to HACS as a custom repository).
+1. Copy `custom_components/generative_dash/` into `<config>/custom_components/` (or add this repo to HACS as a custom repository).
 2. Restart Home Assistant.
-3. Settings > Devices & services > Add integration > **Homelab GenUI**.
+3. Settings > Devices & services > Add integration > **Generative Dash**.
 4. Leave plan/render provider on **Auto** (default): Ask AI uses the AI integrations already configured in Home Assistant, no keys to type. Or pick one specific model from the dropdown, or a manual provider with its own URL and key. Search works without any of this.
 
 
@@ -38,7 +44,7 @@ in this integration's options." A 401/403 from a provider reads "provider reject
 integration options or let Home Assistant discover one".
 
 **Privacy.** The discovered endpoint and key are used server-side only and are never sent to the browser. `GET
-/api/homelab_genui/providers` (authenticated) returns only source, title, model and local/usable flags for the effective plan
+/api/generative_dash/providers` (authenticated) returns only source, title, model and local/usable flags for the effective plan
 and render choice and the discovered list, so the card can show "Using: llama.cpp / Qwen3.6-35B (local)".
 
 ## Upgrading to 0.4.0
@@ -50,12 +56,12 @@ to discovery automatically. Default providers for new entries are Auto. Restart 
 The **GenUI** sidebar entry is gone: it disappears after the next HA restart (a full restart, not a reload). Existing config
 entries keep working: the old `sidebar_title` and `admin_only` keys in the stored entry data/options are ignored, never read
 and never cause an error (the options form simply no longer offers them). The bundle is now
-`/homelab_genui/homelab-genui-card.js` (cache-busted with `?v=0.3.0`); no Lovelace resource has to be added or changed.
+`/generative_dash/generative-dash-card.js` (cache-busted with `?v=0.3.0`); no Lovelace resource has to be added or changed.
 
 ## The card
-The integration serves `custom_components/homelab_genui/frontend/homelab-genui-card.js` (single ES module, about 1.1 MB raw /
+The integration serves `custom_components/generative_dash/frontend/generative-dash-card.js` (single ES module, about 1.1 MB raw /
 289 KB gzip, built from `src/card/` with `npm run build:card`) and calls `frontend.add_extra_js_url` for
-`/homelab_genui/homelab-genui-card.js?v=<version>`, so `custom:homelab-genui-card` is defined on every dashboard page and listed
+`/generative_dash/generative-dash-card.js?v=<version>`, so `custom:generative-dash-card` is defined on every dashboard page and listed
 in the card picker ("Search your entities, get the right card for each result"). If the file is missing a warning is logged.
 Python changes need a full HA restart; HA has no API to remove an extra JS url, so unloading the integration leaves it
 registered (harmless: the bundle never defines an element twice). The card renders in an open shadow root with its own
@@ -98,17 +104,17 @@ retried as plain name matches.
 ### Ask AI (optional)
 The header toggle **Search | Ask AI** switches to the LLM chat: composer, suggestion chips, "New" button. It calls, with
 `hass.fetchWithAuth(hass.hassUrl(path))`:
-- `POST /api/homelab_genui/plan` `{"message"}` -> `{"calls":[...]}` (tools: `search_entities`, `get_entity`, `list_areas`)
-- `POST /api/homelab_genui/render` `{"message","results":[...]}` -> streamed openui-lang text
+- `POST /api/generative_dash/plan` `{"message"}` -> `{"calls":[...]}` (tools: `search_entities`, `get_entity`, `list_areas`)
+- `POST /api/generative_dash/render` `{"message","results":[...]}` -> streamed openui-lang text
 
 **Ask AI needs a provider key** (OpenRouter, or an oMLX / OpenAI-compatible endpoint) configured in the integration; if the call
 fails the card shows "Could not reach Home Assistant" or the error inline. Both endpoints require HA authentication. Limits:
 256 KB body (413), JSON only (415), 10 requests per 10 s per user (429), unknown tools 400. Errors are JSON `{"error": "..."}`.
-The last mode is remembered per card in `sessionStorage` (keys prefixed `homelab-genui:`).
+The last mode is remembered per card in `sessionStorage` (keys prefixed `generative-dash:`).
 
 ### Configuration
 ```yaml
-type: custom:homelab-genui-card
+type: custom:generative-dash-card
 title: Search            # optional, max 60 chars
 mode: search             # optional: search (default) | ask
 domains: [light, switch] # optional, up to 12; restricts what search can return
@@ -167,7 +173,7 @@ With no height the card is just the search bar (about 96 px) in dropdown mode an
 (no search box). `preset: ask` is the legacy spelling of `mode: ask` and still works.
 
 ```yaml
-type: custom:homelab-genui-card
+type: custom:generative-dash-card
 preset: light
 area: living room       # optional, fuzzy match against area names
 group_by_area: true     # default true for light, false otherwise
@@ -184,13 +190,13 @@ API keys are stored in the HA config entry and scrubbed from errors and logs.
 
 ## First load checklist (verify on first load)
 - The card renders (not blank) in a dashboard and in the card picker. The shadow-DOM styling of MUI (colours, dialogs) has only been checked in jsdom, never visually in HA; neither has the `ha-form` visual editor, including its expandable "Advanced" section.
-- `/homelab_genui/homelab-genui-card.js` returns 200 with a JavaScript content-type.
-- `/api/homelab_genui/plan` returns 200 from the browser (logged in) for a simple message (Ask AI only).
+- `/generative_dash/generative-dash-card.js` returns 200 with a JavaScript content-type.
+- `/api/generative_dash/plan` returns 200 from the browser (logged in) for a simple message (Ask AI only).
 - Options changes reload the integration (uses `OptionsFlowWithReload` when available, else an update listener).
 
 ## Troubleshooting
 - Card not found: bundle missing; check the log for the warning, then run `npm run build:card`.
 - 503 `not configured`: integration not set up or failed to load (Ask AI only).
-- Render shows "Render failed": see the cause on the dashboard and the HA log (`custom_components.homelab_genui`).
+- Render shows "Render failed": see the cause on the dashboard and the HA log (`custom_components.generative_dash`).
 - 429: more than 10 requests in 10 seconds.
 - Plan returns `{"calls":[]}`: the model output was unusable and no keyword hint matched; rephrase.

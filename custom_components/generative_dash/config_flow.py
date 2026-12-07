@@ -61,7 +61,7 @@ def _schema(d: dict[str, Any], options: list[dict[str, str]]) -> vol.Schema:
     )
 
 
-class HomelabGenuiFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
+class GenerativeDashFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
@@ -71,7 +71,7 @@ class HomelabGenuiFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
         if user_input is not None:
             errors = validate_input(user_input)
             if not errors:
-                return self.async_create_entry(title="Homelab GenUI", data=user_input)
+                return self.async_create_entry(title="Generative Dash", data=user_input)
         form = user_input or {}
         stored = [form.get(c.CONF_PLAN_PROVIDER, ""), form.get(c.CONF_RENDER_PROVIDER, "")]
         schema = _schema(form, provider_options(self.hass, stored))
@@ -80,7 +80,7 @@ class HomelabGenuiFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> config_entries.OptionsFlow:
-        return HomelabGenuiOptions()
+        return GenerativeDashOptions()
 
 
 try:  # newer HA reloads the entry itself when options change
@@ -91,7 +91,7 @@ except ImportError:  # pragma: no cover - older HA; __init__ adds an update list
 RELOADS_ITSELF = _OptionsBase is not config_entries.OptionsFlow
 
 
-class HomelabGenuiOptions(_OptionsBase):
+class GenerativeDashOptions(_OptionsBase):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         errors: dict[str, str] = {}
         current = {**self.config_entry.data, **self.config_entry.options}

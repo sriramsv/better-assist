@@ -9615,8 +9615,8 @@ function dt(e) {
 	};
 }
 var ft = {
-	"/api/plan": "/api/homelab_genui/plan",
-	"/api/render": "/api/homelab_genui/render"
+	"/api/plan": "/api/generative_dash/plan",
+	"/api/render": "/api/generative_dash/render"
 };
 function pt(e) {
 	return {
@@ -15906,7 +15906,7 @@ var of = () => (0, _.useContext)(rf), sf = {
 	413: "the request was too large",
 	415: "the request had an unsupported content type",
 	429: "too many requests, wait a moment and try again",
-	503: "the Homelab GenUI integration is not configured"
+	503: "the Generative Dash integration is not configured"
 };
 function cf(e, t) {
 	let n = sf[e] ?? (e >= 500 ? "the server failed to handle the request" : null);
@@ -20643,7 +20643,7 @@ function Yy(e) {
 	};
 }
 // src/search/mode.ts
-var Xy = "homelab-genui:mode:", Zy = (e) => e === "search" || e === "ask";
+var Xy = "generative-dash:mode:", Zy = (e) => e === "search" || e === "ask";
 function Qy(e) {
 	let t = JSON.stringify(e), n = 5381;
 	for (let e = 0; e < t.length; e++) n = (n * 33 ^ t.charCodeAt(e)) >>> 0;
@@ -33823,7 +33823,7 @@ var ZT = {
 	"constructor",
 	"prototype"
 ]), cE = 80, lE = (e) => {
-	throw Error(`homelab-genui-card: cards ${e}`);
+	throw Error(`generative-dash-card: cards ${e}`);
 }, uE = (e) => typeof e == "object" && !!e && !Array.isArray(e);
 function dE(e, t, n) {
 	return e.length > cE || !iE.test(e) ? lE(`${t}: "${e.slice(0, 40)}" is not a card type (use e.g. tile or custom:my-card)`) : (e.startsWith("custom:") || (n ? tE.includes(e) : rE.has(e)) || lE(`${t}: unknown built-in card type "${e}". Known: ${(n ? tE : [...rE]).join(", ")}, or custom:<name>`), e);
@@ -36610,7 +36610,7 @@ var Fj = 2e3, Ij = ["dropdown", "inline"], Lj = ["search", "ask"], Rj = /^[a-z0-
 	"exclude_domains",
 	"exclude_entities"
 ]), Hj = (e) => {
-	throw Error(`homelab-genui-card: ${e}`);
+	throw Error(`generative-dash-card: ${e}`);
 }, Uj = (e, t, n) => typeof e == "number" && Number.isInteger(e) && e >= t && e <= n, Wj = (e, t, n) => {
 	if (e !== void 0) return (typeof e != "string" || e.length > n) && Hj(`${t} must be a string of at most ${n} characters`), e;
 }, Gj = 200;
@@ -36662,18 +36662,18 @@ var Yj = (e) => e === void 0 ? 6 : Math.max(1, Math.ceil(e / 50)), Xj = (e, t = 
 	min_columns: 3,
 	min_rows: 1,
 	rows: e === void 0 ? t ? "auto" : 6 : Math.max(1, Math.ceil(e / 56))
-}), Zj = "homelab-genui-card";
+}), Zj = "generative-dash-card";
 function Qj(e) {
 	let t = e.customCards ?? [];
-	t.some((e) => e.type === "homelab-genui-card") || (e.customCards = [...t, {
+	t.some((e) => e.type === "generative-dash-card") || (e.customCards = [...t, {
 		type: Zj,
-		name: "Homelab GenUI",
+		name: "Generative Dash",
 		description: "Search your entities, get the right card for each result",
 		preview: !1
 	}]);
 }
 // src/card/CardEditor.ts
-var $j = "homelab-genui-card-editor", eM = {
+var $j = "generative-dash-card-editor", eM = {
 	mode: "Default mode",
 	domains: "Only these domains",
 	query: "Initial query",

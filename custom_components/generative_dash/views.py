@@ -29,8 +29,8 @@ class _Base(HomeAssistantView):
 
 
 class PlanView(_Base):
-    url = "/api/homelab_genui/plan"
-    name = "api:homelab_genui:plan"
+    url = "/api/generative_dash/plan"
+    name = "api:generative_dash:plan"
 
     async def post(self, request: web.Request) -> web.StreamResponse:
         backend = self._backend()
@@ -40,8 +40,8 @@ class PlanView(_Base):
 
 
 class RenderView(_Base):
-    url = "/api/homelab_genui/render"
-    name = "api:homelab_genui:render"
+    url = "/api/generative_dash/render"
+    name = "api:generative_dash:render"
 
     async def post(self, request: web.Request) -> web.StreamResponse:
         backend = self._backend()
@@ -51,8 +51,8 @@ class RenderView(_Base):
 
 
 class ProvidersView(_Base):
-    url = "/api/homelab_genui/providers"
-    name = "api:homelab_genui:providers"
+    url = "/api/generative_dash/providers"
+    name = "api:generative_dash:providers"
 
     async def get(self, request: web.Request) -> web.StreamResponse:
         backend = self._backend()

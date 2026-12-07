@@ -1,11 +1,11 @@
-"""Constants for Homelab GenUI."""
+"""Constants for Generative Dash."""
 
 from __future__ import annotations
 
-DOMAIN = "homelab_genui"
-VERSION = "0.5.0"
-URL_BASE = "/homelab_genui"
-CARD_JS = "homelab-genui-card.js"
+DOMAIN = "generative_dash"
+VERSION = "0.6.0"
+URL_BASE = "/generative_dash"
+CARD_JS = "generative-dash-card.js"
 
 PROVIDERS = ("auto", "openrouter", "omlx", "openai_compatible")
 MANUAL_PROVIDERS = ("openrouter", "omlx", "openai_compatible")

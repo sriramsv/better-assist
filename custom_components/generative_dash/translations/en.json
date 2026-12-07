@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Homelab GenUI",
+        "title": "Generative Dash",
         "description": "Provider defaults to Auto: AI integrations already configured in Home Assistant are discovered. Manual keys are optional.",
         "data": {
           "plan_provider": "Plan provider",
@@ -34,7 +34,7 @@
   "options": {
     "step": {
       "init": {
-        "title": "Homelab GenUI options",
+        "title": "Generative Dash options",
         "data": {
           "plan_provider": "Plan provider",
           "plan_model": "Plan model (optional override)",
