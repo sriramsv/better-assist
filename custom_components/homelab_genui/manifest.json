@@ -1,0 +1,13 @@
+{
+  "domain": "homelab_genui",
+  "name": "Homelab GenUI",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["http", "frontend", "panel_custom"],
+  "documentation": "https://github.com/OWNER/homelab-genui",
+  "integration_type": "service",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/OWNER/homelab-genui/issues",
+  "requirements": [],
+  "version": "0.2.0"
+}

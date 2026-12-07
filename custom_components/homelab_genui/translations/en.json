@@ -1,0 +1,75 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Homelab GenUI",
+        "description": "Choose LLM providers. Keys are stored in Home Assistant.",
+        "data": {
+          "plan_provider": "Plan provider",
+          "plan_model": "Plan model",
+          "render_provider": "Render provider",
+          "render_model": "Render model",
+          "render_prompt": "Render prompt",
+          "openrouter_base_url": "OpenRouter base URL",
+          "openrouter_api_key": "OpenRouter API key",
+          "omlx_base_url": "oMLX base URL",
+          "omlx_api_key": "oMLX API key",
+          "openai_compatible_base_url": "OpenAI-compatible base URL",
+          "openai_compatible_api_key": "OpenAI-compatible API key",
+          "sidebar_title": "Sidebar title",
+          "admin_only": "Admin only"
+        }
+      }
+    },
+    "error": {
+      "model_required": "Model name is required",
+      "invalid_url": "Enter an http(s) URL for the selected provider",
+      "title_required": "Sidebar title is required"
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Homelab GenUI options",
+        "data": {
+          "plan_provider": "Plan provider",
+          "plan_model": "Plan model",
+          "render_provider": "Render provider",
+          "render_model": "Render model",
+          "render_prompt": "Render prompt",
+          "openrouter_base_url": "OpenRouter base URL",
+          "openrouter_api_key": "OpenRouter API key",
+          "omlx_base_url": "oMLX base URL",
+          "omlx_api_key": "oMLX API key",
+          "openai_compatible_base_url": "OpenAI-compatible base URL",
+          "openai_compatible_api_key": "OpenAI-compatible API key",
+          "sidebar_title": "Sidebar title",
+          "admin_only": "Admin only"
+        }
+      }
+    },
+    "error": {
+      "model_required": "Model name is required",
+      "invalid_url": "Enter an http(s) URL for the selected provider",
+      "title_required": "Sidebar title is required"
+    }
+  },
+  "selector": {
+    "provider": {
+      "options": {
+        "openrouter": "OpenRouter",
+        "omlx": "oMLX (local)",
+        "openai_compatible": "OpenAI-compatible"
+      }
+    },
+    "render_prompt": {
+      "options": {
+        "full": "Full",
+        "compact": "Compact"
+      }
+    }
+  }
+}

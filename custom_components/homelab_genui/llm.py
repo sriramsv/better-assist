@@ -1,0 +1,128 @@
+"""OpenAI-compatible chat completions over aiohttp. Keys never appear in errors or logs."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from collections.abc import AsyncIterator, Sequence
+from dataclasses import dataclass, field
+from typing import Any, Protocol
+
+import aiohttp
+
+_LOGGER = logging.getLogger(__name__)
+Message = dict[str, str]
+
+
+class LlmError(Exception):
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
+
+
+class LlmTimeoutError(LlmError):
+    pass
+
+
+@dataclass(frozen=True)
+class Endpoint:
+    base_url: str
+    api_key: str
+    model: str
+    secrets: Sequence[str] = field(default_factory=tuple)
+
+
+class Llm(Protocol):
+    """What plan/render need: a non-stream and a stream call."""
+
+    async def complete(self, messages: list[Message], timeout: float) -> str: ...
+
+    def stream(self, messages: list[Message], timeout: float) -> AsyncIterator[str]: ...
+
+
+def scrub(text: str, secrets: Sequence[str]) -> str:
+    for s in secrets:
+        if s:
+            text = text.replace(s, "[redacted]")
+    return text
+
+
+class HttpLlm:
+    def __init__(self, session: aiohttp.ClientSession, endpoint: Endpoint) -> None:
+        self._session = session
+        self._ep = endpoint
+        self._secrets = [endpoint.api_key, *endpoint.secrets]
+
+    def _headers(self) -> dict[str, str]:
+        h = {"content-type": "application/json"}
+        if self._ep.api_key:
+            h["authorization"] = f"Bearer {self._ep.api_key}"
+        return h
+
+    def _err(self, e: BaseException) -> LlmError:
+        text = scrub(f"{type(e).__name__}: {e}", self._secrets)
+        _LOGGER.warning("LLM request failed: %s", text)
+        if isinstance(e, asyncio.TimeoutError):
+            return LlmTimeoutError("llm timed out")
+        return LlmError(text)
+
+    async def _post(self, messages: list[Message], stream: bool, timeout: float) -> aiohttp.ClientResponse:
+        body = {"model": self._ep.model, "stream": stream, "messages": messages}
+        try:
+            res = await self._session.post(
+                f"{self._ep.base_url.rstrip('/')}/chat/completions",
+                headers=self._headers(),
+                data=json.dumps(body),
+                timeout=aiohttp.ClientTimeout(total=timeout),
+            )
+        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+            raise self._err(e) from None
+        if res.status >= 400:
+            detail = scrub((await res.text())[:200], self._secrets)
+            res.release()
+            _LOGGER.warning("LLM responded %s: %s", res.status, detail)
+            raise LlmError(f"llm responded {res.status}", res.status)
+        return res
+
+    async def complete(self, messages: list[Message], timeout: float) -> str:
+        res = await self._post(messages, False, timeout)
+        try:
+            data: Any = await res.json(content_type=None)
+            content = data["choices"][0]["message"]["content"]
+        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+            raise self._err(e) from None
+        except (KeyError, IndexError, TypeError, ValueError):
+            raise LlmError("llm returned an unexpected reply") from None
+        finally:
+            res.release()
+        return content if isinstance(content, str) else ""
+
+    async def stream(self, messages: list[Message], timeout: float) -> AsyncIterator[str]:
+        res = await self._post(messages, True, timeout)
+        buf = ""
+        try:
+            async for raw in res.content.iter_any():
+                buf += raw.decode("utf-8", errors="replace")
+                *lines, buf = buf.split("\n")
+                for line in lines:
+                    delta = parse_sse_line(line)
+                    if delta:
+                        yield delta
+        except (aiohttp.ClientError, asyncio.TimeoutError) as e:
+            raise self._err(e) from None
+        finally:
+            res.release()
+
+
+def parse_sse_line(line: str) -> str:
+    if not line.startswith("data:"):
+        return ""
+    data = line[5:].strip()
+    if not data or data == "[DONE]":
+        return ""
+    try:
+        delta = json.loads(data)["choices"][0]["delta"]["content"]
+    except (ValueError, KeyError, IndexError, TypeError):
+        return ""
+    return delta if isinstance(delta, str) else ""
