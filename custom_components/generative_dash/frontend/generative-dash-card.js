@@ -36391,7 +36391,11 @@ var eM = 2e3, tM = ["dropdown", "inline"], nM = ["search", "ask"], rM = /^[a-z0-
 	"grid_options",
 	"layout_options",
 	"view_layout",
-	"visibility"
+	"visibility",
+	"column_span",
+	"row_span",
+	"card_mod",
+	"card_type"
 ]), aM = /^[a-z][a-z0-9_]{0,39}$/, oM = /* @__PURE__ */ new Set([
 	"mode",
 	"domains",
@@ -36427,7 +36431,11 @@ function fM(e, t = "domains") {
 function pM(e) {
 	if (typeof e != "object" || !e || Array.isArray(e)) return sM("config must be an object");
 	let t = e;
-	for (let e of Object.keys(t)) !oM.has(e) && !iM.has(e) && sM(`unknown option "${e}"`);
+	for (let e of Object.keys(t)) {
+		if (oM.has(e) || iM.has(e)) continue;
+		let t = Math.max(2, Math.floor(e.length * .25)), n = [...oM].find((n) => e.length >= 4 && M3(e, n, t) <= t);
+		n && sM(`unknown option "${e}" (did you mean "${n}"?)`);
+	}
 	let n = t.preset;
 	n === void 0 || typeof n == "string" && Lj.includes(n) || sM(`preset must be one of ${Lj.join(", ")}`);
 	let r = t.mode ?? (n === "ask" ? "ask" : "search");
