@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "generative_dash"
-VERSION = "0.6.3"
+VERSION = "0.6.4"
 URL_BASE = "/generative_dash"
 CARD_JS = "generative-dash-card.js"
 

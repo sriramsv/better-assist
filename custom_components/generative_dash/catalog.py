@@ -23,7 +23,7 @@ PLAN_RULES = "\n".join(
         "Use query (the user's own words) for named things like 'garage', 'front door', 'kitchen lamp', 'robot vacuum'.",
         "Use area only when the user names a room together with a domain ('lights in the kitchen').",
         "Return ONE search unless the user clearly asks about two different things.",
-        "Do not call list_areas unless the user asks about rooms.",
+        "list_areas is ONLY for questions about which rooms exist, never to look inside a room.",
         "Never add a broad 'all <domain>' search as a safety net.",
     )
 )
@@ -32,6 +32,8 @@ PLAN_EXAMPLE_LINES = (
     'Request: lights on in the kitchen -> {"calls":[{"tool":"search_entities","args":{"domain":"light","area":"kitchen","state":"on"}}]}',
     'Request: temperature graph for the last 48 hours -> {"calls":[{"tool":"search_entities","args":{"domain":"sensor","query":"temperature"}}]}',
     'Request: is the front door locked -> {"calls":[{"tool":"search_entities","args":{"query":"front door"}}]}',
+    'Request: what is in the guest room -> {"calls":[{"tool":"search_entities","args":{"query":"guest room"}}]}',
+    'Request: anything about guests -> {"calls":[{"tool":"search_entities","args":{"query":"guest"}}]}',
     'Request: what rooms do I have -> {"calls":[{"tool":"list_areas","args":{}}]}',
 )
 PLAN_EXAMPLES = "Examples:\n" + "\n".join(PLAN_EXAMPLE_LINES)

@@ -116,7 +116,9 @@ Switch the toggle to **Ask AI**, type a request and press Enter (or the send ico
 
 **plan_thinking (0.6.3).** Options setting `off` (default) | `on`. With `off`, plan calls to LOCAL endpoints (discovered source marked local, provider oMLX, or a private/LAN URL) send `chat_template_kwargs: {"enable_thinking": false}`, which turns a 2-15 s reasoning plan into about 0.5 s. If the provider answers HTTP 400/422 to that extra field, the call is retried once without it and the integration remembers (in memory, per endpoint) not to send it again until restart. Cloud endpoints and render calls never get it. `on` leaves the model default. The plan timeout is 45 s for local endpoints and 90 s for cloud.
 
-**Ask AI shows only the cards**: no dashboard title, room headings or summary tiles (KpiCard, gauges, grids), controllable entities first, then status ones. Set `show_headings: true` to keep the title, headings and summaries. `control_first: true` (default) puts controls (garage door, lock, light...) before status readouts in Search and Ask AI; `false` restores pure relevance order.
+**Ask AI shows only the cards**: no dashboard title, room headings or summary tiles (KpiCard, gauges, grids), controllable entities first, then status ones. Set `show_headings: true` to keep the title, headings and summaries. `control_first: true` (default) orders Search and Ask AI results in four tiers: 0 devices you operate (light, switch, cover, lock, climate, media_player, fan, camera, scene...), 1 status (sensor, binary_sensor, person...), 2 helpers and plumbing (input_*, number, select, script, automation, timer...), 3 anything `unavailable` or `unknown` (always last, unless the query asks for those states). A query that names a plumbing domain ("automations", "scripts", "helpers", "settings", "timers") lifts it to tier 0 for that query. `false` restores pure relevance order but keeps the unavailable demotion.
+
+**Hidden entities (0.6.4).** Entities with an entity category (config, diagnostic) or hidden in the registry are left out of Search and Ask AI results, before ranking and before the limit. Words like `diagnostic`, `config`, `hidden` or `all entities` in the query bring them back for that query; `include_hidden: true` brings them back always.
 
 **Ask AI needs a provider key** (OpenRouter, or an oMLX / OpenAI-compatible endpoint) configured in the integration; if the call
 fails the card shows "Could not reach Home Assistant" or the error inline. Both endpoints require HA authentication. Limits:
@@ -135,7 +137,8 @@ height: 520              # optional, 120-2000 px; omit to fill whatever the layo
 results: dropdown        # optional: dropdown (default) | inline (both modes)
 pinned_entities: [light.kitchen_lamp, climate.hall]  # optional, up to 24, native cards below the bar
 show_headings: false     # optional: keep the title/headings/summaries of Ask AI answers (default false)
-control_first: true      # optional: controls before status readouts (default true)
+control_first: true      # optional: tiered order, devices before status before helpers, unavailable last (default true)
+include_hidden: false    # optional: also show config, diagnostic and hidden entities (default false)
 ask_render: direct       # optional: direct (default, one model call) | model (plan + render call)
 exclude_domains: [update]            # optional: hide these domains from results
 exclude_entities: [light.test_lamp]  # optional: hide these entities
