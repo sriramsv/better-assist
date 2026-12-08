@@ -101,11 +101,16 @@ shared act table are ever offered; sensitive ones (locks, covers, scripts) ask f
 `hass.callService`. If a strict reading finds nothing (for example `front door` when the door is a lock), the words are
 retried as plain name matches.
 
+### Layout
+The **search / Ask AI bar is always the top element** of the card (a `title`, when set, sits above it in HA's card-header style; with no `title` the bar is the first thing you see). The bar is one input with a compact **Search | Ask AI** toggle next to it. Under the bar is the **body**: your pinned content (`preset:` static view and/or `pinned_entities:`, up to 24 entities as native HA cards), always visible, scrolling on its own and filling the card when it is stretched. With nothing pinned the card is just the bar.
+
 ### Ask AI (optional)
-The header toggle **Search | Ask AI** switches to the LLM chat: composer, suggestion chips, "New" button. It calls, with
+Switch the toggle to **Ask AI**, type a request and press Enter (or the send icon). The answer opens in the **same dropdown as Search**: a popover under the bar (inside the shadow root, fixed position, bar width, max 70vh with its own scroll, Escape or an outside click closes it, `aria-live` status for loading and errors). It shows suggestion chips on focus when the input is empty, a skeleton while loading, then the streamed dashboard; errors show inline in the popover. Closing keeps the last answer: focus the input to reopen it; a new request replaces it. The clear (x) button inside the input empties the input and the answer. Native cards in the answer stay interactive; only a more-info dialog closes the popover. `results: inline` renders results under the bar inside the card body instead, for both modes. The card calls, with
 `hass.fetchWithAuth(hass.hassUrl(path))`:
 - `POST /api/generative_dash/plan` `{"message"}` -> `{"calls":[...]}` (tools: `search_entities`, `get_entity`, `list_areas`)
 - `POST /api/generative_dash/render` `{"message","results":[...]}` -> streamed openui-lang text
+
+**Ask AI shows only the cards**: no dashboard title, room headings or summary tiles (KpiCard, gauges, grids), controllable entities first, then status ones. Set `show_headings: true` to keep the title, headings and summaries. `control_first: true` (default) puts controls (garage door, lock, light...) before status readouts in Search and Ask AI; `false` restores pure relevance order.
 
 **Ask AI needs a provider key** (OpenRouter, or an oMLX / OpenAI-compatible endpoint) configured in the integration; if the call
 fails the card shows "Could not reach Home Assistant" or the error inline. Both endpoints require HA authentication. Limits:
@@ -121,7 +126,10 @@ domains: [light, switch] # optional, up to 12; restricts what search can return
 query: lights on         # optional, max 80 chars; runs on load
 limit: 24                # optional, 1-100, default 24 results before "Show more"
 height: 520              # optional, 120-2000 px; omit to fill whatever the layout gives the card
-results: dropdown        # optional: dropdown (default) | inline
+results: dropdown        # optional: dropdown (default) | inline (both modes)
+pinned_entities: [light.kitchen_lamp, climate.hall]  # optional, up to 24, native cards below the bar
+show_headings: false     # optional: keep the title/headings/summaries of Ask AI answers (default false)
+control_first: true      # optional: controls before status readouts (default true)
 exclude_domains: [update]            # optional: hide these domains from results
 exclude_entities: [light.test_lamp]  # optional: hide these entities
 cards:                   # optional: pin a card per domain or entity id (entity wins over domain)
@@ -131,7 +139,44 @@ suggestions:             # optional, up to 6 strings of max 80 chars (default: l
   - low battery
 ```
 Invalid options throw a config error. A visual editor (`ha-form`) offers mode,
-domains, query, limit, title and height, with the optional pinned view under an expandable **Advanced** section.
+domains, query, limit, title and height, with the pinned view, `pinned_entities` and the toggles under an expandable **Advanced** section, plus a **Domain cards** section (below the form) listing every domain in your HA with its entity count, the default card, a card-type override (written to `cards`) and a Reset button; overridden domains are marked and sorted first.
+
+### Default card per domain
+Generated from `src/native/domainCards.ts` by `npm run docs:domains` (a test fails if this block is out of date).
+
+<!-- domain-cards:start -->
+| Domain | Name | Default card |
+| --- | --- | --- |
+| `light` | Lights | tile: light brightness, light color temp; tap toggles |
+| `switch` | Switches | tile: toggle; tap toggles |
+| `input_boolean` | Input booleans | tile: toggle; tap toggles |
+| `automation` | Automations | tile: toggle; tap toggles |
+| `fan` | Fans | tile: fan speed; tap toggles |
+| `group` | Groups | tile; tap toggles |
+| `humidifier` | Humidifiers | tile: humidifier toggle, target humidity; tap toggles |
+| `lock` | Locks | tile: lock commands; tap opens more-info. unlocking asks for confirmation |
+| `cover` | Covers | tile: cover open close; tap opens more-info. adds the position slider only when the cover reports a position |
+| `valve` | Valves | tile: valve open close; tap opens more-info |
+| `vacuum` | Vacuums | tile: vacuum commands, vacuum fan speed; tap opens more-info |
+| `lawn_mower` | Lawn mowers | tile: lawn mower commands; tap opens more-info |
+| `water_heater` | Water heaters | tile: water heater operation modes; tap opens more-info |
+| `timer` | Timers | tile: timer actions; tap opens more-info |
+| `counter` | Counters | tile: counter actions; tap opens more-info |
+| `update` | Updates | tile: update actions; tap opens more-info |
+| `climate` | Climate | tile: target temperature; tap opens more-info. adds HVAC mode buttons only when the thermostat reports its modes |
+| `media_player` | Media players | tile: media player playback, media player volume slider; tap opens more-info |
+| `select` | Selects | tile: select options; tap opens more-info. up to 4 options show as buttons, more as HA's dropdown |
+| `input_select` | Input selects | tile: select options; tap opens more-info. up to 4 options show as buttons, more as HA's dropdown |
+| `number` | Numbers | tile: numeric input; tap opens more-info |
+| `input_number` | Input numbers | tile: numeric input; tap opens more-info |
+| `scene` | Scenes | tile; tap calls scene.turn_on |
+| `script` | Scripts | tile; tap calls script.turn_on |
+| `button` | Buttons | tile; tap calls button.press |
+| `input_button` | Input buttons | tile; tap calls input_button.press |
+| `alarm_control_panel` | Alarm panels | tile; tap opens more-info. plain tile: arming and disarming is sensitive (codes) |
+| `sensor` | Sensors | sensor; tap opens more-info. numeric sensors (unit or numeric device class) become a graph card; battery and humidity in % become a gauge |
+| anything else | - | tile; tap opens more-info |
+<!-- domain-cards:end -->
 
 ### Pinning cards (`cards`)
 Keys are a domain (`light`) or an entity id (`light.kitchen_lamp`); the entity pin wins over the domain pin, which wins over the
