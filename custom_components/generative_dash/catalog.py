@@ -16,6 +16,26 @@ CATALOG_TEXT = (
     "list_areas{} - list all areas"
 )
 
+# Kept line-for-line in sync with CLIENT_CATALOG / CLIENT_EXAMPLES in shared/client-tools.ts (tests/python/test_pure.py checks it).
+PLAN_RULES = "\n".join(
+    (
+        "Return the searches that find the entities the user wants to see or control; you do not write the answer. The matches are shown as cards, controls first.",
+        "Use query (the user's own words) for named things like 'garage', 'front door', 'kitchen lamp', 'robot vacuum'.",
+        "Use area only when the user names a room together with a domain ('lights in the kitchen').",
+        "Return ONE search unless the user clearly asks about two different things.",
+        "Do not call list_areas unless the user asks about rooms.",
+        "Never add a broad 'all <domain>' search as a safety net.",
+    )
+)
+PLAN_EXAMPLE_LINES = (
+    'Request: garage -> {"calls":[{"tool":"search_entities","args":{"query":"garage"}}]}',
+    'Request: lights on in the kitchen -> {"calls":[{"tool":"search_entities","args":{"domain":"light","area":"kitchen","state":"on"}}]}',
+    'Request: temperature graph for the last 48 hours -> {"calls":[{"tool":"search_entities","args":{"domain":"sensor","query":"temperature"}}]}',
+    'Request: is the front door locked -> {"calls":[{"tool":"search_entities","args":{"query":"front door"}}]}',
+    'Request: what rooms do I have -> {"calls":[{"tool":"list_areas","args":{}}]}',
+)
+PLAN_EXAMPLES = "Examples:\n" + "\n".join(PLAN_EXAMPLE_LINES)
+
 
 def validate_args(tool: str, args: Any) -> dict[str, Any] | None:
     """Return cleaned args if valid for the tool, else None."""

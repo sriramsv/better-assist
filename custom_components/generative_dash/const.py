@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "generative_dash"
-VERSION = "0.6.1"
+VERSION = "0.6.3"
 URL_BASE = "/generative_dash"
 CARD_JS = "generative-dash-card.js"
 
@@ -15,6 +15,7 @@ NO_PROVIDER_MSG = (
     "or set a provider key in this integration's options."
 )
 RENDER_PROMPTS = ("full", "compact")
+PLAN_THINKING = ("off", "on")
 
 CONF_PLAN_PROVIDER = "plan_provider"
 CONF_RENDER_PROVIDER = "render_provider"
@@ -27,6 +28,7 @@ CONF_COMPAT_KEY = "openai_compatible_api_key"
 CONF_PLAN_MODEL = "plan_model"
 CONF_RENDER_MODEL = "render_model"
 CONF_RENDER_PROMPT = "render_prompt"
+CONF_PLAN_THINKING = "plan_thinking"
 
 DEFAULTS: dict[str, object] = {
     CONF_PLAN_PROVIDER: "auto",
@@ -40,6 +42,7 @@ DEFAULTS: dict[str, object] = {
     CONF_PLAN_MODEL: "",
     CONF_RENDER_MODEL: "",
     CONF_RENDER_PROMPT: "full",
+    CONF_PLAN_THINKING: "off",
 }
 
 MAX_CALLS = 6
@@ -47,7 +50,9 @@ MAX_BODY_BYTES = 256 * 1024
 MAX_MESSAGE = 1000
 RATE_LIMIT = 10
 RATE_WINDOW = 10.0
-PLAN_TIMEOUT = 90.0
+PLAN_TIMEOUT = 90.0  # cloud endpoints
+PLAN_TIMEOUT_LOCAL = 45.0
+NO_THINKING_BODY = {"chat_template_kwargs": {"enable_thinking": False}}
 RENDER_TIMEOUT = 180.0
 MAX_TOTAL_CHARS = 40_000
 MAX_STRING = 600

@@ -6,8 +6,6 @@ import json
 import re
 from typing import Any
 
-from .const import MAX_CALLS
-
 _AREA = re.compile(r"\b(areas?|rooms?|floors?|upstairs|downstairs|kitchen|bedroom|living room)\b")
 _LIGHT = re.compile(r"\b(lights?|lamps?)\b")
 _PRESENCE = re.compile(r"\b(presence|input_boolean|occupancy)\b")
@@ -39,6 +37,3 @@ def dedupe_calls(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
             out.append(c)
     return out
 
-
-def merge_calls(model: list[dict[str, Any]], hints: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    return dedupe_calls([*model, *hints])[:MAX_CALLS]

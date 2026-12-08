@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 import aiohttp
 
 from . import const as c
-from .discover import AUTO, HA_PREFIX, Discovered, discover, find_by_value, pick
+from .discover import AUTO, HA_PREFIX, Discovered, discover, find_by_value, is_local_url, pick
 from .llm import Endpoint, HttpLlm, LlmError, Message
 
 _LOGGER = logging.getLogger(__name__)
@@ -41,6 +41,7 @@ class Resolver:
     def __init__(self, cfg: Mapping[str, Any], snapshots: SnapshotFn | None = None) -> None:
         self._cfg = {**c.DEFAULTS, **cfg}
         self._snapshots = snapshots or (lambda: [])
+        self.rejected_extra: set[str] = set()  # endpoint keys that answered 400/422 to the no-thinking body
 
     def _secrets(self, found: list[Discovered]) -> tuple[str, ...]:
         manual = [str(self._cfg.get(k, "")) for _, k in _MANUAL.values()]
@@ -50,9 +51,16 @@ class Resolver:
         value = str(self._cfg.get(_ROLES[role][1], "")).strip()
         return "" if value in c.LEGACY_MODELS else value
 
+    def _extra(self, role: str, local: bool) -> Mapping[str, Any] | None:
+        """Plan calls on local endpoints turn thinking off unless plan_thinking is "on"; cloud and render never."""
+        if role == "plan" and local and self._cfg.get(c.CONF_PLAN_THINKING) != "on":
+            return c.NO_THINKING_BODY
+        return None
+
     def _from_discovered(self, d: Discovered, role: str, found: list[Discovered]) -> Resolved:
         model = self._override(role) or d.model
-        return Resolved(Endpoint(d.base_url, d.api_key, model, self._secrets(found)), d.source, d.title, d.local)
+        ep = Endpoint(d.base_url, d.api_key, model, self._secrets(found), self._extra(role, d.local), d.local)
+        return Resolved(ep, d.source, d.title, d.local)
 
     def _manual(self, provider: str, role: str, found: list[Discovered]) -> Resolved | None:
         url_key, key_key = _MANUAL[provider]
@@ -61,7 +69,8 @@ class Resolver:
         parsed = urlparse(url)
         if not key or not model or parsed.scheme not in ("http", "https") or not parsed.netloc:
             return None
-        return Resolved(Endpoint(url, key, model, self._secrets(found)), provider, provider, False)
+        local = provider == "omlx" or is_local_url(url)
+        return Resolved(Endpoint(url, key, model, self._secrets(found), self._extra(role, local), local), provider, provider, False)
 
     def resolve(self, role: str) -> Resolved | None:
         found = discover(self._snapshots())
@@ -107,12 +116,16 @@ class LazyLlm:
         self._resolver = resolver
         self._role = role
 
-    def _llm(self) -> HttpLlm:
-        return HttpLlm(self._session, self._resolver.endpoint(self._role))
+    def _llm(self) -> tuple[HttpLlm, Endpoint]:
+        ep = self._resolver.endpoint(self._role)
+        return HttpLlm(self._session, ep, self._resolver.rejected_extra), ep
 
     async def complete(self, messages: list[Message], timeout: float) -> str:
-        return await self._llm().complete(messages, timeout)
+        llm, ep = self._llm()
+        if self._role == "plan" and ep.local:
+            timeout = min(timeout, c.PLAN_TIMEOUT_LOCAL)
+        return await llm.complete(messages, timeout)
 
     async def stream(self, messages: list[Message], timeout: float) -> AsyncIterator[str]:
-        async for chunk in self._llm().stream(messages, timeout):
+        async for chunk in self._llm()[0].stream(messages, timeout):
             yield chunk

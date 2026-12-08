@@ -107,8 +107,14 @@ The **search / Ask AI bar is always the top element** of the card (a `title`, wh
 ### Ask AI (optional)
 Switch the toggle to **Ask AI**, type a request and press Enter (or the send icon). The answer opens in the **same dropdown as Search**: a popover under the bar (inside the shadow root, fixed position, bar width, max 70vh with its own scroll, Escape or an outside click closes it, `aria-live` status for loading and errors). It shows suggestion chips on focus when the input is empty, a skeleton while loading, then the streamed dashboard; errors show inline in the popover. Closing keeps the last answer: focus the input to reopen it; a new request replaces it. The clear (x) button inside the input empties the input and the answer. Native cards in the answer stay interactive; only a more-info dialog closes the popover. `results: inline` renders results under the bar inside the card body instead, for both modes. The card calls, with
 `hass.fetchWithAuth(hass.hassUrl(path))`:
-- `POST /api/generative_dash/plan` `{"message"}` -> `{"calls":[...]}` (tools: `search_entities`, `get_entity`, `list_areas`)
+- `POST /api/generative_dash/plan` `{"message"}` -> `{"calls":[...],"degraded":false}` (tools: `search_entities`, `get_entity`, `list_areas`). `degraded: true` means the model plan was empty, unusable or failed and keyword hints stood in (hints are only a fallback: when the model returned valid calls they win and no hint searches are appended). The plan never errors to the browser for LLM failures or timeouts.
 - `POST /api/generative_dash/render` `{"message","results":[...]}` -> streamed openui-lang text
+
+**Ask AI is one model call by default** (`ask_render: direct`): the planner picks the searches, the card runs them locally and shows the matching entities as cards in the browser (controls first, capped at `limit`, default 24), so `/render` is not called. `ask_render: model` keeps the old plan + render calls, where the render model also writes the answer.
+
+**Direct render rule.** The card uses the entities of the FIRST `search_entities` call that returned any entity, plus every `get_entity` result; later broad searches are ignored. If that leaves nothing (empty or degraded plan), the card runs the same offline search as Search mode over your entities with your message, and shows "Nothing matched" only if that is empty too. If the plan request itself fails (network, HTTP error, timeout) in direct mode, the card also falls back to the offline search and shows a small caption at the top of the popover: "AI planning unavailable, showing search results". `ask_render: model` is unchanged.
+
+**plan_thinking (0.6.3).** Options setting `off` (default) | `on`. With `off`, plan calls to LOCAL endpoints (discovered source marked local, provider oMLX, or a private/LAN URL) send `chat_template_kwargs: {"enable_thinking": false}`, which turns a 2-15 s reasoning plan into about 0.5 s. If the provider answers HTTP 400/422 to that extra field, the call is retried once without it and the integration remembers (in memory, per endpoint) not to send it again until restart. Cloud endpoints and render calls never get it. `on` leaves the model default. The plan timeout is 45 s for local endpoints and 90 s for cloud.
 
 **Ask AI shows only the cards**: no dashboard title, room headings or summary tiles (KpiCard, gauges, grids), controllable entities first, then status ones. Set `show_headings: true` to keep the title, headings and summaries. `control_first: true` (default) puts controls (garage door, lock, light...) before status readouts in Search and Ask AI; `false` restores pure relevance order.
 
@@ -130,6 +136,7 @@ results: dropdown        # optional: dropdown (default) | inline (both modes)
 pinned_entities: [light.kitchen_lamp, climate.hall]  # optional, up to 24, native cards below the bar
 show_headings: false     # optional: keep the title/headings/summaries of Ask AI answers (default false)
 control_first: true      # optional: controls before status readouts (default true)
+ask_render: direct       # optional: direct (default, one model call) | model (plan + render call)
 exclude_domains: [update]            # optional: hide these domains from results
 exclude_entities: [light.test_lamp]  # optional: hide these entities
 cards:                   # optional: pin a card per domain or entity id (entity wins over domain)

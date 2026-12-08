@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -31,6 +31,12 @@ class Endpoint:
     api_key: str
     model: str
     secrets: Sequence[str] = field(default_factory=tuple)
+    extra_body: Mapping[str, Any] | None = None  # merged into the chat/completions body (e.g. chat_template_kwargs)
+    local: bool = False
+
+    @property
+    def key(self) -> str:
+        return f"{self.base_url}|{self.model}"
 
 
 class Llm(Protocol):
@@ -49,9 +55,11 @@ def scrub(text: str, secrets: Sequence[str]) -> str:
 
 
 class HttpLlm:
-    def __init__(self, session: aiohttp.ClientSession, endpoint: Endpoint) -> None:
+    def __init__(self, session: aiohttp.ClientSession, endpoint: Endpoint, rejected_extra: set[str] | None = None) -> None:
         self._session = session
         self._ep = endpoint
+        # Endpoint keys whose provider answered 400/422 to extra_body; shared so the choice outlives this object.
+        self._rejected = rejected_extra if rejected_extra is not None else set()
         self._secrets = [endpoint.api_key, *endpoint.secrets]
 
     def _headers(self) -> dict[str, str]:
@@ -68,7 +76,19 @@ class HttpLlm:
         return LlmError(text)
 
     async def _post(self, messages: list[Message], stream: bool, timeout: float) -> aiohttp.ClientResponse:
-        body = {"model": self._ep.model, "stream": stream, "messages": messages}
+        base = {"model": self._ep.model, "stream": stream, "messages": messages}
+        extra = self._ep.extra_body
+        if extra and self._ep.key not in self._rejected:
+            try:
+                return await self._send({**extra, **base}, timeout)
+            except LlmError as e:
+                if e.status not in (400, 422):
+                    raise
+                self._rejected.add(self._ep.key)
+                _LOGGER.info("provider rejected extra request options (HTTP %s); retrying without them", e.status)
+        return await self._send(base, timeout)
+
+    async def _send(self, body: dict[str, Any], timeout: float) -> aiohttp.ClientResponse:
         try:
             res = await self._session.post(
                 f"{self._ep.base_url.rstrip('/')}/chat/completions",

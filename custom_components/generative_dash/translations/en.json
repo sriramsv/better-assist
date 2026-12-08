@@ -15,17 +15,20 @@
           "omlx_base_url": "oMLX base URL",
           "omlx_api_key": "oMLX API key",
           "openai_compatible_base_url": "OpenAI-compatible base URL",
-          "openai_compatible_api_key": "OpenAI-compatible API key"
+          "openai_compatible_api_key": "OpenAI-compatible API key",
+          "plan_thinking": "Plan thinking"
         },
         "data_description": {
           "plan_provider": "Auto (best available) uses your Home Assistant AI integrations (llama.cpp, OpenRouter, OpenAI, Ollama), or pick one model.",
-          "render_provider": "Auto (best available) uses your Home Assistant AI integrations, or pick one model."
+          "render_provider": "Auto (best available) uses your Home Assistant AI integrations, or pick one model.",
+          "plan_thinking": "Off (default) asks local models to skip reasoning for the plan call (about 0.5s instead of 2-15s). On leaves the model default."
         }
       }
     },
     "error": {
       "model_required": "Model name is required",
-      "invalid_url": "Enter an http(s) URL for the selected provider"
+      "invalid_url": "Enter an http(s) URL for the selected provider",
+      "invalid_plan_thinking": "Choose off or on"
     },
     "abort": {
       "single_instance_allowed": "Already configured"
@@ -46,17 +49,20 @@
           "omlx_base_url": "oMLX base URL",
           "omlx_api_key": "oMLX API key",
           "openai_compatible_base_url": "OpenAI-compatible base URL",
-          "openai_compatible_api_key": "OpenAI-compatible API key"
+          "openai_compatible_api_key": "OpenAI-compatible API key",
+          "plan_thinking": "Plan thinking"
         },
         "data_description": {
           "plan_provider": "Auto (best available) uses your Home Assistant AI integrations (llama.cpp, OpenRouter, OpenAI, Ollama), or pick one model.",
-          "render_provider": "Auto (best available) uses your Home Assistant AI integrations, or pick one model."
+          "render_provider": "Auto (best available) uses your Home Assistant AI integrations, or pick one model.",
+          "plan_thinking": "Off (default) asks local models to skip reasoning for the plan call (about 0.5s instead of 2-15s). On leaves the model default."
         }
       }
     },
     "error": {
       "model_required": "Model name is required",
-      "invalid_url": "Enter an http(s) URL for the selected provider"
+      "invalid_url": "Enter an http(s) URL for the selected provider",
+      "invalid_plan_thinking": "Choose off or on"
     }
   },
   "selector": {
@@ -64,6 +70,12 @@
       "options": {
         "full": "Full",
         "compact": "Compact"
+      }
+    },
+    "plan_thinking": {
+      "options": {
+        "off": "Off",
+        "on": "On"
       }
     }
   }

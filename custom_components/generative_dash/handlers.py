@@ -65,8 +65,8 @@ async def handle_plan(request: web.Request, backend: Backend, user: str) -> web.
     message = _message(body)
     if message is None:
         return _err(400, f"message must be a string of 1..{MAX_MESSAGE} characters")
-    calls = await make_plan(backend.plan_llm, message)
-    return web.json_response({"calls": calls}, headers=_NO_STORE)
+    calls, degraded = await make_plan(backend.plan_llm, message)
+    return web.json_response({"calls": calls, "degraded": degraded}, headers=_NO_STORE)
 
 
 async def handle_render(request: web.Request, backend: Backend, user: str) -> web.StreamResponse:

@@ -51,6 +51,9 @@ def _schema(d: dict[str, Any], options: list[dict[str, str]]) -> vol.Schema:
             opt(c.CONF_RENDER_PROMPT): selector.SelectSelector(
                 selector.SelectSelectorConfig(options=list(c.RENDER_PROMPTS), translation_key="render_prompt")
             ),
+            opt(c.CONF_PLAN_THINKING): selector.SelectSelector(
+                selector.SelectSelectorConfig(options=list(c.PLAN_THINKING), translation_key="plan_thinking")
+            ),
             opt(c.CONF_OPENROUTER_URL): _text(),
             opt(c.CONF_OPENROUTER_KEY): _text(True),
             opt(c.CONF_OMLX_URL): _text(),
