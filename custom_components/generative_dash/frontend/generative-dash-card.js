@@ -19169,7 +19169,7 @@ function Fh(e, t, n = "", r = !0) {
 	})).sort((e, t) => Nh(e.k, t.k) || Ph(e.k, t.k) || e.i - t.i).map((e) => e.item);
 }
 // src/search/visibility.ts
-var Ih = /\b(diagnostics?|config(uration)?|hidden|all entities)\b/i, Lh = (e) => e.category !== void 0 || e.hidden === !0, Rh = /\b(diagnostics?|config(uration)?|hidden|all entities)\b/gi, zh = (e) => e.replace(Rh, " ").replace(/\s+/g, " ").trim(), Bh = (e) => Ih.test(e);
+var Ih = /\b(diagnostics?|config(uration)?|hidden|all entities)\b/i, Lh = (e) => e.hidden === !0 || e.category !== void 0 && e.device_class !== "battery", Rh = /\b(diagnostics?|config(uration)?|hidden|all entities)\b/gi, zh = (e) => e.replace(Rh, " ").replace(/\s+/g, " ").trim(), Bh = (e) => Ih.test(e);
 function Vh(e, t, n = !1) {
 	return n || Bh(t) ? e : e.filter((e) => !Lh(e));
 }
