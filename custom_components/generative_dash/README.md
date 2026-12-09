@@ -358,13 +358,14 @@ ask_route: auto                             # auto (default) | assist | ask
 | --- | --- |
 | `go to living room` | navigation buttons (checked first, against your real dashboards and views) |
 | a command: `turn off the lamp`, `unlock the front door` | **Assist** |
-| a question: `which lights are on`, `is the garage open` | **Assist** |
+| a question: `which lights are on`, `who is home`, `how many doors are unlocked` | **Assist** |
+| the state of one device: `front door status`, `is the front door locked`, `is the garage open` | **the card itself**, from your entities: a sentence per device plus its card, no Assist or model call. When no device matches it asks Assist instead. |
 | `show me the controls for the fan`, `dashboard for the garage` | **Ask AI** (builds cards) |
 | a keyword: `lamp`, `low battery` | the offline **search** |
 | `calendar today`, `temperature graph last 24h` | the offline search (it has the calendar and graph cards) |
 | anything the classifier is not sure about (below 80% confidence) | the offline **search**, which can never act on anything |
 
-Under the answer a small line says who answered ("Answered by Assist") with a one-tap **Try Ask AI instead** (or **Try Assist
+Under the answer a small line says who answered ("Answered by Assist", "From your devices") with a one-tap **Try Ask AI instead** (or **Try Assist
 instead**). That re-sends the same text and keeps the correction on this browser (`localStorage`
 `generative-dash:route-feedback`, the last 100) as raw material for improving the corpus. With `ask_route` pinned the line stays but
 there is no override.
@@ -372,26 +373,29 @@ there is no override.
 - **Assist's reply** shows as text. Follow-ups reuse the conversation; the clear button starts a new one. Cards under it: for a command,
   the entities Assist acted on; for a question, only the entities its answer names ("which lights are on" shows those lights, not every
   light HA considered); none when the answer names none ("4", "yes").
-- **Assist cannot help** (it does not understand, the request fails, or 30 s pass): in `auto` Ask AI takes over and the line says so
-  ("Assist could not help, so Ask AI answered"). Ask AI itself falls back to an offline search when no provider is reachable. Pinned
-  to Assist, the failure is shown with a plain search of what you typed.
+- **Assist cannot help** (it does not understand, the request fails, or 30 s pass): in `auto` the card first tries your own devices
+  ("Assist had no answer, so this comes from your devices"), then Ask AI ("Assist had no answer, so Ask AI answered"). Ask AI itself
+  falls back to an offline search when no provider is reachable. Pinned to Assist, the failure is shown with a plain search of what
+  you typed. (HA's built-in agent only understands fixed sentence patterns and only entities exposed to it, so it misses many everyday
+  questions; an LLM-backed agent as `assist_agent` handles more.)
 - **Commands run immediately**, as Assist normally does; Assist's own rules still apply (only entities you exposed to it). The
   exception is a command that probably touches a **lock, an alarm panel, or a garage / gate / door cover**: the card first shows who it
-  would touch with **Run it** and **Cancel**. Assist has no dry run, so this check uses the card's offline search of your words and
-  leans towards asking; questions never ask.
+  would touch with **Run it** and **Cancel**. Assist has no dry run, so the devices are found by matching your words against the
+  names of your locks, alarm panels and garage/gate/door covers, and it leans towards asking. Polite phrasing ("can you please unlock
+  the front door") asks too, and so does a whole-home command ("lock up the house" lists your locks); questions never ask.
 - Assist answers share Ask's recent-queries list.
 
 #### The intent classifier
 
-The router is a small Naive Bayes text classifier (`wink-naive-bayes-text-classifier`, about 3 KB) with five labels: navigate, command,
-question, show, search. It runs in the browser on the text alone: no network and no model call, microseconds per request. Its features
+The router is a small Naive Bayes text classifier (`wink-naive-bayes-text-classifier`, about 3 KB) with six labels: navigate, command,
+question, status, show, search. It runs in the browser on the text alone: no network and no model call, microseconds per request. Its features
 are the words, the first word and first pair, word pairs, a length bucket, and a quick rule-based guess from the first word.
 
-Trained at build time from `src/intent/corpus.json` (200 phrases) with polite wrappers ("can you ...", "... please") and single-letter typos
-added to the training data only. Measured on data it had not seen: **92% in repeated 5-fold cross-validation, 90% on a 50-phrase hard set (polite wrappers,
-look-alike phrasing), 80% on a 10-phrase typo set** (small, so noisy). It is at least 80% sure about 94% of requests, and 94% of those are
-right; the rest go to the safe search. The phrases were written by hand for this house, so real use will differ. Tests fail if the
-numbers drop. To improve it, add phrases to the corpus and run
+Trained at build time from `src/intent/corpus.json` (336 phrases, 56 per label) with polite wrappers ("can you ...", "... please") and single-letter typos
+added to the training data only. Measured on data it had not seen: **92% in repeated 5-fold cross-validation, 90% on a 60-phrase hard set (polite wrappers,
+look-alike phrasing), 100% on a 12-phrase typo set** (small, so noisy). It is at least 80% sure about 97% of requests, and 93% of those are
+right; the rest go to the safe search. A test also checks that none of the evaluation phrases are in the corpus. The phrases were written
+by hand for this house, so real use will differ. Tests fail if the numbers drop. To improve it, add phrases to the corpus and run
 `npm run train:intent` (rewrites `src/intent/model.json`; a test checks the committed model matches the corpus).
 
 ### Result columns (`columns`)

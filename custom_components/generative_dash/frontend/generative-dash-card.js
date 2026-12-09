@@ -36798,28 +36798,39 @@ var fN = /* @__PURE__ */ new Set(["lock", "alarm_control_panel"]), pN = /* @__PU
 	"garage_door",
 	"gate",
 	"door"
-]), mN = (e) => fN.has(e.domain) || e.domain === "cover" && pN.has(e.device_class ?? ""), hN = /\b(?:un)?lock\b|\bunlock(?:ed)?\b|\bopen\b|\bclose\b|\bshut\b|\b(?:dis)?arm\b|\bdisarm\b|\bactivate\b|\bdeactivate\b|\btrigger\b|\braise\b|\blower\b|\bturn\s+(?:on|off)\b|\btoggle\b|\bpress\b|\bset\b|\bswitch\b|\bstart\b|\bstop\b/i, gN = /^\s*(?:is|are|was|were|which|what|who|when|where|why|how|does|do|did|can|could|has|have|tell\s+me|show)\b/i, _N = (e) => hN.test(e) && !gN.test(e), vN = 3;
-function yN(e, t, n) {
-	return _N(e) ? Db(t, n, e.replace(hN, " ").replace(/\b(?:the|please|my|a|all)\b/gi, " "), {
-		limit: 5,
-		controlFirst: !0
-	}).hits.map((e) => e.entity).filter(mN).slice(0, vN) : [];
+]), mN = (e) => fN.has(e.domain) || e.domain === "cover" && pN.has(e.device_class ?? ""), hN = /\b(?:un)?lock\b|\bunlock(?:ed)?\b|\bopen\b|\bclose\b|\bshut\b|\b(?:dis)?arm\b|\bdisarm\b|\bactivate\b|\bdeactivate\b|\btrigger\b|\braise\b|\blower\b|\bturn\s+(?:on|off)\b|\btoggle\b|\bpress\b|\bset\b|\bswitch\b|\bstart\b|\bstop\b/i, gN = /^\s*(?:is|are|was|were|which|what|who|when|where|why|how|does|do|did|can|could|has|have|tell\s+me|show)\b/i, _N = /^\s*(?:(?:can|could|would|will)\s+you(?:\s+please)?|please|pls)\s+/i, vN = (e) => {
+	let t = e.replace(_N, "");
+	return hN.test(t) && !gN.test(t);
+}, yN = 3, bN = /\b(?:please|pls|can|could|you|would|the|my|a|an|all|to|up|down|on|off|now|for|me|and)\b/gi, xN = /\b(?:house|home|everything|everywhere|all|night|away)\b/i, SN = [
+	[/\b(?:un)?lock(?:ed)?\b/i, (e) => e.domain === "lock"],
+	[/\b(?:dis)?arm(?:ed)?\b/i, (e) => e.domain === "alarm_control_panel"],
+	[/\b(?:open|close|shut|raise|lower)\b/i, (e) => e.domain === "cover"]
+];
+function CN(e, t, n) {
+	if (!vN(e)) return [];
+	let r = t.filter(mN), i = e.replace(hN, " ").replace(bN, " ").replace(/\s+/g, " ").trim(), a = i ? r.map((e) => ({
+		e,
+		score: vt(i, e)
+	})).filter((e) => e.score > 0) : [], o = Math.max(0, ...a.map((e) => e.score)), s = a.filter((e) => e.score >= o * .75).sort((e, t) => t.score - e.score).slice(0, yN).map((e) => e.e);
+	if (s.length > 0 || !xN.test(e)) return s;
+	let c = SN.find(([t]) => t.test(e));
+	return c ? r.filter(c[1]).slice(0, yN) : [];
 }
-var bN = 600, xN = /^[a-z0-9_]+\.[a-z0-9_]+$/, SN = (e) => typeof e == "object" && !!e && !Array.isArray(e), CN = (e, t) => typeof e == "string" ? e.trim().slice(0, t) : "";
-function wN(e) {
-	return Array.isArray(e) ? e.flatMap((e) => !SN(e) || e.type !== "entity" || typeof e.id != "string" || !xN.test(e.id) ? [] : [{
+var wN = 600, TN = /^[a-z0-9_]+\.[a-z0-9_]+$/, EN = (e) => typeof e == "object" && !!e && !Array.isArray(e), DN = (e, t) => typeof e == "string" ? e.trim().slice(0, t) : "";
+function ON(e) {
+	return Array.isArray(e) ? e.flatMap((e) => !EN(e) || e.type !== "entity" || typeof e.id != "string" || !TN.test(e.id) ? [] : [{
 		id: e.id,
-		name: CN(e.name, 120)
+		name: DN(e.name, 120)
 	}]) : [];
 }
-var TN = (e) => e.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-function EN(e, t) {
-	let n = e.split(/,|\band\b|;|\.|\n/gi).map((e) => TN(e.replace(/^\s*(?:yes|no)\b/i, ""))).filter(Boolean), r = new Set(n), i = /* @__PURE__ */ new Set();
-	return t.filter((e) => r.has(TN(e.name)) && !i.has(e.id) && i.add(e.id)).map((e) => e.id);
+var kN = (e) => e.toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+function AN(e, t) {
+	let n = e.split(/,|\band\b|;|\.|\n/gi).map((e) => kN(e.replace(/^\s*(?:yes|no)\b/i, ""))).filter(Boolean), r = new Set(n), i = /* @__PURE__ */ new Set();
+	return t.filter((e) => r.has(kN(e.name)) && !i.has(e.id) && i.add(e.id)).map((e) => e.id);
 }
-function DN(e) {
-	if (!SN(e) || !SN(e.response)) return null;
-	let t = e.response, n = t.response_type, r = SN(t.data) ? t.data : {}, i = CN((SN(t.speech) && SN(t.speech.plain) ? t.speech.plain : {}).speech, bN), a = typeof e.conversation_id == "string" && e.conversation_id !== "" ? { conversationId: e.conversation_id.slice(0, 120) } : {};
+function jN(e) {
+	if (!EN(e) || !EN(e.response)) return null;
+	let t = e.response, n = t.response_type, r = EN(t.data) ? t.data : {}, i = DN((EN(t.speech) && EN(t.speech.plain) ? t.speech.plain : {}).speech, wN), a = typeof e.conversation_id == "string" && e.conversation_id !== "" ? { conversationId: e.conversation_id.slice(0, 120) } : {};
 	if (n === "error") return {
 		kind: "error",
 		speech: i,
@@ -36827,7 +36838,7 @@ function DN(e) {
 		...typeof r.code == "string" ? { code: r.code.slice(0, 60) } : {},
 		...a
 	};
-	let o = wN(r.success);
+	let o = ON(r.success);
 	return n === "action_done" ? {
 		kind: "done",
 		speech: i,
@@ -36836,45 +36847,45 @@ function DN(e) {
 	} : n === "query_answer" ? {
 		kind: "answer",
 		speech: i,
-		entityIds: EN(i, o).slice(0, 8),
+		entityIds: AN(i, o).slice(0, 8),
 		...a
 	} : null;
 }
 // src/components/useAssist.ts
-var ON = {
+var MN = {
 	phase: "idle",
 	text: "",
 	pending: [],
 	result: null,
 	error: null
-}, kN = 3e4, AN = (e, t) => new Promise((n, r) => {
+}, NN = 3e4, PN = (e, t) => new Promise((n, r) => {
 	let i = setTimeout(() => r(/* @__PURE__ */ Error("Assist took too long to answer")), t);
 	e.then((e) => {
 		clearTimeout(i), n(e);
 	}, (e) => {
 		clearTimeout(i), r(e);
 	});
-}), jN = (e) => (e instanceof Error && e.message ? e.message : "Could not reach Assist").slice(0, 160);
-function MN(e, t) {
-	let [n, r] = (0, _.useState)(ON), i = (0, _.useRef)(void 0), a = (0, _.useRef)(0), o = (0, _.useCallback)(async (n) => {
+}), FN = (e) => (e instanceof Error && e.message ? e.message : "Could not reach Assist").slice(0, 160);
+function IN(e, t) {
+	let [n, r] = (0, _.useState)(MN), i = (0, _.useRef)(void 0), a = (0, _.useRef)(0), o = (0, _.useCallback)(async (n) => {
 		let o = ++a.current;
 		r({
-			...ON,
+			...MN,
 			phase: "sending",
 			text: n
 		});
 		try {
 			if (!e.assist) throw Error("Assist is not available here");
-			let s = await AN(e.assist({
+			let s = await PN(e.assist({
 				text: n,
 				agentId: t === "default" ? void 0 : t,
 				conversationId: i.current
-			}), kN);
+			}), NN);
 			if (o !== a.current) return;
-			let c = DN(s);
+			let c = jN(s);
 			if (!c) {
 				r({
-					...ON,
+					...MN,
 					phase: "done",
 					text: n,
 					error: "Assist sent a reply the card does not understand"
@@ -36882,17 +36893,17 @@ function MN(e, t) {
 				return;
 			}
 			c.conversationId && (i.current = c.conversationId), r({
-				...ON,
+				...MN,
 				phase: "done",
 				text: n,
 				result: c
 			});
 		} catch (e) {
 			o === a.current && r({
-				...ON,
+				...MN,
 				phase: "done",
 				text: n,
-				error: jN(e)
+				error: FN(e)
 			});
 		}
 	}, [e, t]);
@@ -36901,9 +36912,9 @@ function MN(e, t) {
 		send: (0, _.useCallback)(async (t) => {
 			let n = t.trim();
 			if (!n) return;
-			let i = yN(n, e.entities(), e.areas());
+			let i = CN(n, e.entities(), e.areas());
 			i.length > 0 ? (a.current += 1, r({
-				...ON,
+				...MN,
 				phase: "confirm",
 				text: n,
 				pending: i
@@ -36913,15 +36924,15 @@ function MN(e, t) {
 			n.phase === "confirm" && await o(n.text);
 		}, [n, o]),
 		cancel: (0, _.useCallback)(() => {
-			a.current += 1, r(ON);
+			a.current += 1, r(MN);
 		}, []),
 		clear: (0, _.useCallback)(() => {
-			a.current += 1, i.current = void 0, r(ON);
+			a.current += 1, i.current = void 0, r(MN);
 		}, [])
 	};
 }
 // src/components/AssistBody.tsx
-var NN = 4, PN = (e, t) => {
+var LN = 4, RN = (e, t) => {
 	let n = new Map(e.entities().map((e) => [e.entity_id, e]));
 	return t.flatMap((e) => {
 		let t = n.get(e);
@@ -36931,12 +36942,12 @@ var NN = 4, PN = (e, t) => {
 		}] : [];
 	});
 };
-function FN({ state: e, host: t, onConfirm: n, onCancel: r, columns: i }) {
-	let a = wO() !== null && EO(), o = e.phase === "done" && (e.error !== null || e.result?.kind === "error"), s = (0, _.useMemo)(() => e.phase === "done" && e.result && !o ? PN(t, e.result.entityIds) : [], [
+function zN({ state: e, host: t, onConfirm: n, onCancel: r, columns: i }) {
+	let a = wO() !== null && EO(), o = e.phase === "done" && (e.error !== null || e.result?.kind === "error"), s = (0, _.useMemo)(() => e.phase === "done" && e.result && !o ? RN(t, e.result.entityIds) : [], [
 		e,
 		t,
 		o
-	]), c = (0, _.useMemo)(() => o ? Db(t.entities(), t.areas(), e.text, { limit: NN }).hits : [], [
+	]), c = (0, _.useMemo)(() => o ? Db(t.entities(), t.areas(), e.text, { limit: LN }).hits : [], [
 		o,
 		t,
 		e.text
@@ -37036,12 +37047,13 @@ function FN({ state: e, host: t, onConfirm: n, onCancel: r, columns: i }) {
 	] });
 }
 // src/components/RouteLabel.tsx
-var IN = {
+var BN = {
 	assist: "Assist",
 	ask: "Ask AI",
-	search: "search"
-}, LN = (e) => e.escalated ? "Assist could not help, so Ask AI answered" : e.route === "search" ? e.decision.reason.startsWith("not sure") ? "Showing a search, because I was not sure what you meant" : "Showing a search" : `Answered by ${IN[e.route]}`;
-function RN({ routed: e, pinned: t, onSwitch: n }) {
+	search: "search",
+	status: "your devices"
+}, VN = (e) => e.escalated ? e.route === "status" ? "Assist had no answer, so this comes from your devices" : "Assist had no answer, so Ask AI answered" : e.route === "status" ? "From your devices" : e.route === "search" ? e.decision.reason.startsWith("not sure") ? "Showing a search, because I was not sure what you meant" : "Showing a search" : `Answered by ${BN[e.route]}`;
+function HN({ routed: e, pinned: t, onSwitch: n }) {
 	let r = ["assist", "ask"].filter((t) => t !== e.route);
 	return /* @__PURE__ */ (0, V.jsxs)(JS, {
 		direction: "row",
@@ -37057,7 +37069,7 @@ function RN({ routed: e, pinned: t, onSwitch: n }) {
 			variant: "caption",
 			color: "text.secondary",
 			role: "status",
-			children: LN(e)
+			children: VN(e)
 		}), t ? null : r.map((e) => /* @__PURE__ */ (0, V.jsxs)(zS, {
 			size: "small",
 			sx: {
@@ -37069,14 +37081,14 @@ function RN({ routed: e, pinned: t, onSwitch: n }) {
 			onClick: () => n(e),
 			children: [
 				"Try ",
-				IN[e],
+				BN[e],
 				" instead"
 			]
 		}, e))]
 	});
 }
 // node_modules/wink-helpers/src/wink-helpers.js
-var zN = /* @__PURE__ */ o(((e, t) => {
+var UN = /* @__PURE__ */ o(((e, t) => {
 	var n = Object.create(null), r = function(e, t) {
 		var n, r = t.length, i, a = e.length, o = [];
 		for (i = 0; i < a; i += 1) for (n = 0; n < r; n += 1) o.push(e[i].concat(t[n]));
@@ -37177,8 +37189,8 @@ var zN = /* @__PURE__ */ o(((e, t) => {
 	n.string.normalize = function(e) {
 		return e.toLowerCase().normalize("NFD").replace(o, "");
 	}, t.exports = n;
-})), BN = /* @__PURE__ */ c((/* @__PURE__ */ o(((e, t) => {
-	var n = zN();
+})), WN = /* @__PURE__ */ c((/* @__PURE__ */ o(((e, t) => {
+	var n = UN();
 	t.exports = function() {
 		var e = Object.create(null), t = Object.create(null), r = Object.create(null), i = /* @__PURE__ */ new Set(), a = [], o, s, c, l = !1, u = !1, d = !1, f = Object.create(null), p = Object.create(null), m = Object.create(null), h = Object.create(null), g = Object.create(null), _ = "unknown", v = Object.create(null);
 		v.considerOnlyPresence = !1, v.smoothingFactor = 1;
@@ -37285,37 +37297,38 @@ var zN = /* @__PURE__ */ o(((e, t) => {
 			return j(), l = !0, v = s[0], e = s[1], t = s[2], r = s[3], i = new Set(s[4]), !0;
 		}, g.reset = j, g;
 	};
-})))(), 1), VN = /*#__PURE__*/ JSON.parse("[{\"considerOnlyPresence\":true,\"smoothingFactor\":1},{\"navigate\":142,\"command\":139,\"question\":136,\"show\":144,\"search\":78},{\"navigate\":{\"go\":40,\"to\":79,\"living\":3,\"room\":14,\"F_go\":29,\"F2_go_to\":23,\"L_4\":36,\"go_to\":32,\"to_living\":3,\"living_room\":3,\"R_navigate\":48,\"can\":11,\"you\":19,\"F_can\":11,\"F2_can_you\":11,\"L_6\":27,\"can_you\":11,\"you_go\":5,\"R_question\":11,\"now\":8,\"L_5\":37,\"room_now\":1,\"livign\":1,\"to_livign\":1,\"livign_room\":1,\"open\":35,\"the\":64,\"kitchen\":6,\"F_open\":23,\"F2_open_the\":11,\"L_3\":34,\"open_the\":17,\"the_kitchen\":6,\"R_command\":54,\"you_open\":6,\"kitchen_now\":1,\"ktichen\":1,\"the_ktichen\":1,\"take\":13,\"me\":27,\"history\":7,\"F_take\":8,\"F2_take_me\":8,\"take_me\":13,\"me_to\":15,\"to_history\":4,\"you_take\":4,\"please\":17,\"history_please\":1,\"tkae\":2,\"F_tkae\":2,\"F2_tkae_me\":2,\"tkae_me\":2,\"R_search\":22,\"switch\":10,\"guest\":6,\"view\":17,\"F_switch\":7,\"F2_switch_to\":7,\"switch_to\":10,\"to_guest\":3,\"guest_room\":6,\"room_view\":4,\"pls\":11,\"F_pls\":11,\"F2_pls_switch\":1,\"pls_switch\":1,\"view_please\":2,\"gest\":1,\"to_gest\":1,\"gest_room\":1,\"settings\":11,\"F2_open_settings\":2,\"L_2\":8,\"open_settings\":3,\"F2_pls_open\":3,\"pls_open\":3,\"settings_please\":1,\"oen\":2,\"F_oen\":2,\"F2_oen_settings\":1,\"oen_settings\":1,\"energy\":7,\"to_energy\":3,\"could\":8,\"F_could\":8,\"F2_could_you\":8,\"could_you\":8,\"energy_now\":1,\"eenrgy\":1,\"to_eenrgy\":1,\"show\":9,\"bedroom\":6,\"page\":18,\"F_show\":6,\"F2_show_me\":4,\"show_me\":6,\"me_the\":7,\"the_bedroom\":3,\"bedroom_page\":3,\"R_show\":7,\"F_please\":6,\"F2_please_show\":1,\"please_show\":1,\"shwo\":1,\"F_shwo\":1,\"F2_shwo_me\":1,\"shwo_me\":1,\"navigate\":8,\"dining\":5,\"F_navigate\":5,\"F2_navigate_to\":5,\"navigate_to\":8,\"to_dining\":5,\"F2_please_navigate\":1,\"please_navigate\":1,\"for\":3,\"dining_for\":1,\"for_me\":3,\"diniing\":2,\"to_diniing\":2,\"jump\":4,\"stairs\":7,\"F_jump\":3,\"F2_jump_to\":3,\"jump_to\":4,\"to_stairs\":3,\"F2_pls_jump\":1,\"pls_jump\":1,\"stairs_please\":2,\"satirs\":1,\"to_satirs\":1,\"vacuum\":7,\"dashboard\":13,\"the_vacuum\":7,\"vacuum_dashboard\":3,\"dashboard_please\":1,\"dashbooard\":1,\"vacuum_dashbooard\":1,\"alex\":5,\"to_alex\":5,\"allex\":1,\"to_allex\":1,\"logbook\":6,\"to_the\":29,\"the_logbook\":6,\"logbook_for\":1,\"tae\":1,\"F_tae\":1,\"F2_tae_me\":1,\"tae_me\":1,\"F2_open_bedroom\":1,\"open_bedroom\":2,\"oepn\":2,\"F_oepn\":2,\"F2_oepn_bedroom\":1,\"oepn_bedroom\":1,\"outdoor\":3,\"to_outdoor\":3,\"F2_please_go\":1,\"please_go\":1,\"outdoor_please\":1,\"outodor\":1,\"to_outodor\":1,\"home\":9,\"me_home\":3,\"back\":4,\"F2_go_back\":3,\"go_back\":4,\"back_to\":4,\"the_home\":3,\"home_view\":3,\"hey\":4,\"F_hey\":4,\"F2_hey_go\":1,\"hey_go\":1,\"view_now\":1,\"hoome\":1,\"the_hoome\":1,\"hoome_view\":1,\"map\":3,\"the_map\":3,\"oppen\":1,\"F_oppen\":1,\"F2_oppen_the\":1,\"oppen_the\":1,\"F2_show_the\":2,\"show_the\":3,\"the_energy\":4,\"energy_dashboard\":4,\"you_show\":2,\"dashboard_now\":1,\"shw\":1,\"F_shw\":1,\"F2_shw_the\":1,\"shw_the\":1,\"media\":2,\"browser\":3,\"the_media\":2,\"media_browser\":2,\"F2_pls_go\":4,\"pls_go\":4,\"medai\":1,\"the_medai\":1,\"medai_browser\":1,\"developer\":3,\"tools\":3,\"F2_open_developer\":1,\"open_developer\":2,\"developer_tools\":3,\"F2_hey_open\":3,\"hey_open\":3,\"F2_oepn_developer\":1,\"oepn_developer\":1,\"security\":3,\"to_security\":3,\"F2_pls_take\":1,\"pls_take\":1,\"takke\":1,\"F_takke\":1,\"F2_takke_me\":1,\"takke_me\":1,\"climate\":3,\"F2_open_climate\":2,\"open_climate\":3,\"climate_page\":3,\"page_now\":2,\"climae\":1,\"F2_open_climae\":1,\"open_climae\":1,\"climae_page\":1,\"garage\":3,\"the_garage\":3,\"garage_view\":3,\"F2_pls_navigate\":1,\"pls_navigate\":1,\"navvigate\":1,\"F_navvigate\":1,\"F2_navvigate_to\":1,\"navvigate_to\":1,\"alex_dashboard\":3,\"you_switch\":1,\"swtch\":1,\"F_swtch\":1,\"F2_swtch_to\":1,\"swtch_to\":1,\"lights\":4,\"F2_open_lights\":3,\"open_lights\":4,\"lights_page\":3,\"page_please\":2,\"pagge\":1,\"lights_pagge\":1,\"maintenance\":3,\"to_maintenance\":3,\"maintenance_now\":1,\"maintnance\":1,\"to_maintnance\":1,\"head\":3,\"F_head\":2,\"F2_head_to\":2,\"head_to\":3,\"kitchen_view\":2,\"F2_please_head\":1,\"please_head\":1,\"viwe\":1,\"kitchen_viwe\":1,\"bring\":3,\"up\":4,\"F_bring\":2,\"F2_bring_up\":2,\"bring_up\":3,\"up_the\":4,\"the_settings\":4,\"F2_please_bring\":1,\"please_bring\":1,\"settings_for\":1,\"brng\":1,\"F_brng\":1,\"F2_brng_up\":1,\"brng_up\":1,\"the_stairs\":4,\"tke\":1,\"F_tke\":1,\"F2_tke_me\":1,\"tke_me\":1,\"dining_room\":2,\"diniing_room\":1,\"the_guest\":3,\"F2_oen_the\":1,\"oen_the\":1,\"F2_go_home\":2,\"go_home\":3,\"home_please\":1,\"hoem\":1,\"F2_go_hoem\":1,\"go_hoem\":1,\"test\":3,\"the_test\":3,\"test_dashboard\":3,\"opne\":1,\"F_opne\":1,\"F2_opne_the\":1,\"opne_the\":1,\"the_history\":3,\"history_page\":3,\"historry\":1,\"the_historry\":1,\"historry_page\":1,\"vacuum_view\":3,\"F2_please_switch\":1,\"please_switch\":1,\"vcauum\":1,\"the_vcauum\":1,\"vcauum_view\":1,\"automations\":2,\"F2_open_automations\":1,\"open_automations\":2,\"automatios\":1,\"F2_open_automatios\":1,\"open_automatios\":1,\"scripts\":2,\"to_scripts\":2,\"sccripts\":1,\"to_sccripts\":1,\"logboko\":1,\"the_logboko\":1,\"to_settings\":3,\"you_navigate\":1,\"navigatte\":1,\"F_navigatte\":1,\"F2_navigatte_to\":1,\"navigatte_to\":1,\"controls\":3,\"the_controls\":3,\"controls_page\":3,\"contrls\":1,\"the_contrls\":1,\"contrls_page\":1},\"command\":{\"30\":3,\"40\":3,\"68\":3,\"70\":4,\"turn\":35,\"off\":21,\"the\":129,\"lamp\":15,\"F_turn\":20,\"F2_turn_off\":11,\"L_4\":39,\"turn_off\":18,\"off_the\":14,\"the_lamp\":7,\"R_command\":101,\"pls\":9,\"F_pls\":9,\"F2_pls_turn\":4,\"L_5\":34,\"pls_turn\":4,\"for\":6,\"me\":6,\"L_6\":36,\"lamp_for\":1,\"for_me\":6,\"laamp\":2,\"the_laamp\":1,\"on\":21,\"kitchen\":6,\"light\":10,\"F2_turn_on\":7,\"turn_on\":13,\"on_the\":18,\"the_kitchen\":6,\"kitchen_light\":5,\"can\":12,\"you\":19,\"F_can\":11,\"F2_can_you\":11,\"can_you\":12,\"you_turn\":6,\"R_question\":11,\"please\":15,\"light_please\":1,\"liight\":1,\"kitchen_liight\":1,\"unlock\":4,\"front\":3,\"door\":10,\"F_unlock\":3,\"F2_unlock_the\":3,\"unlock_the\":4,\"the_front\":3,\"front_door\":3,\"F2_pls_unlock\":1,\"pls_unlock\":1,\"door_for\":1,\"frnt\":1,\"the_frnt\":1,\"frnt_door\":1,\"lock\":5,\"F_lock\":3,\"F2_lock_the\":2,\"L_3\":30,\"lock_the\":3,\"the_door\":4,\"F_please\":11,\"F2_please_lock\":1,\"please_lock\":1,\"now\":10,\"door_now\":1,\"lcok\":2,\"F_lcok\":2,\"F2_lcok_the\":1,\"lcok_the\":1,\"R_search\":25,\"open\":7,\"garage\":9,\"F_open\":5,\"F2_open_the\":5,\"open_the\":7,\"the_garage\":9,\"hey\":7,\"F_hey\":7,\"F2_hey_open\":2,\"hey_open\":2,\"garage_for\":1,\"grage\":1,\"the_grage\":1,\"close\":6,\"blinds\":11,\"F_close\":4,\"F2_close_the\":4,\"close_the\":6,\"the_blinds\":8,\"could\":7,\"F_could\":7,\"F2_could_you\":7,\"could_you\":7,\"you_close\":1,\"blinds_now\":2,\"cllose\":1,\"F_cllose\":1,\"F2_cllose_the\":1,\"cllose_the\":1,\"set\":13,\"thermostat\":3,\"to\":16,\"F_set\":9,\"F2_set_the\":9,\"set_the\":13,\"the_thermostat\":3,\"thermostat_to\":3,\"to_70\":4,\"F2_please_set\":2,\"please_set\":2,\"70_for\":1,\"tehrmostat\":1,\"the_tehrmostat\":1,\"tehrmostat_to\":1,\"dim\":3,\"living\":6,\"room\":6,\"lights\":5,\"F_dim\":2,\"F2_dim_the\":2,\"dim_the\":3,\"the_living\":6,\"living_room\":6,\"room_lights\":2,\"lights_to\":2,\"to_40\":3,\"F2_please_dim\":1,\"please_dim\":1,\"ligts\":1,\"room_ligts\":1,\"ligts_to\":1,\"everything\":3,\"in\":3,\"bedroom\":6,\"off_everything\":3,\"everything_in\":3,\"in_the\":3,\"the_bedroom\":6,\"start\":7,\"vacuum\":10,\"F_start\":5,\"F2_start_the\":5,\"start_the\":7,\"the_vacuum\":10,\"you_start\":2,\"vacuum_now\":1,\"vauum\":1,\"the_vauum\":1,\"stop\":5,\"fan\":10,\"F_stop\":3,\"F2_stop_the\":3,\"stop_the\":5,\"the_fan\":10,\"F2_pls_stop\":1,\"pls_stop\":1,\"stpo\":1,\"F_stpo\":1,\"F2_stpo_the\":1,\"stpo_the\":1,\"arm\":3,\"alarm\":8,\"F_arm\":2,\"F2_arm_the\":2,\"arm_the\":3,\"the_alarm\":8,\"F2_pls_arm\":1,\"pls_arm\":1,\"aalrm\":1,\"the_aalrm\":1,\"switch\":4,\"tv\":10,\"F_switch\":2,\"F2_switch_off\":1,\"switch_off\":2,\"the_tv\":10,\"F2_hey_switch\":1,\"hey_switch\":1,\"swittch\":1,\"F_swittch\":1,\"F2_swittch_off\":1,\"swittch_off\":1,\"play\":3,\"some\":3,\"music\":2,\"F_play\":2,\"F2_play_some\":2,\"play_some\":3,\"some_music\":2,\"you_play\":1,\"muisc\":1,\"some_muisc\":1,\"pause\":2,\"F_pause\":1,\"F2_pause_the\":1,\"pause_the\":2,\"you_pause\":1,\"paue\":1,\"F_paue\":1,\"F2_paue_the\":1,\"paue_the\":1,\"volume\":3,\"up\":6,\"F2_turn_the\":2,\"turn_the\":4,\"the_volume\":3,\"volume_up\":3,\"F2_hey_turn\":1,\"hey_turn\":1,\"turrn\":1,\"F_turrn\":1,\"F2_turrn_the\":1,\"turrn_the\":1,\"degrees\":2,\"bedroom_to\":3,\"to_68\":3,\"68_degrees\":2,\"deggrees\":1,\"68_deggrees\":1,\"garage_door\":2,\"F2_please_close\":1,\"please_close\":1,\"doro\":1,\"garage_doro\":1,\"house\":3,\"F2_lock_up\":1,\"lock_up\":2,\"up_the\":3,\"the_house\":3,\"you_lock\":1,\"F2_lcok_up\":1,\"lcok_up\":1,\"porch\":4,\"the_porch\":4,\"porch_light\":4,\"light_for\":1,\"tun\":2,\"F_tun\":1,\"F2_tun_on\":1,\"tun_on\":2,\"disarm\":4,\"F_disarm\":3,\"F2_disarm_the\":3,\"disarm_the\":4,\"F2_hey_disarm\":1,\"hey_disarm\":1,\"alarm_now\":1,\"alaarm\":1,\"the_alaarm\":1,\"room_blinds\":3,\"all\":4,\"off_all\":4,\"all_lights\":3,\"lights_for\":1,\"lightts\":1,\"all_lightts\":1,\"make\":3,\"brighter\":4,\"F_make\":2,\"F2_make_the\":2,\"make_the\":3,\"lamp_brighter\":4,\"R_show\":2,\"F2_please_make\":1,\"please_make\":1,\"brighter_now\":1,\"maek\":1,\"F_maek\":1,\"F2_maek_the\":1,\"maek_the\":1,\"sofa\":3,\"percent\":2,\"the_sofa\":3,\"sofa_lamp\":3,\"lamp_to\":3,\"to_30\":3,\"30_percent\":2,\"you_set\":2,\"percnt\":1,\"30_percnt\":1,\"dishwasher\":4,\"the_dishwasher\":4,\"dishwasher_now\":1,\"sart\":1,\"F_sart\":1,\"F2_sart_the\":1,\"sart_the\":1,\"F2_hey_stop\":1,\"hey_stop\":1,\"fan_on\":3,\"trun\":1,\"F_trun\":1,\"F2_trun_the\":1,\"trun_the\":1,\"shut\":2,\"F_shut\":1,\"F2_shut_the\":1,\"shut_the\":2,\"you_shut\":1,\"shhut\":1,\"F_shhut\":1,\"F2_shhut_the\":1,\"shhut_the\":1,\"heater\":3,\"F2_switch_on\":1,\"switch_on\":2,\"the_heater\":3,\"F2_pls_switch\":1,\"pls_switch\":1,\"swicth\":1,\"F_swicth\":1,\"F2_swicth_on\":1,\"swicth_on\":1,\"F2_please_turn\":3,\"please_turn\":4,\"you_please\":1,\"kitchn\":1,\"the_kitchn\":1,\"kitchn_light\":1,\"F2_please_can\":1,\"please_can\":1,\"fan_now\":1,\"you_tun\":1,\"shelf\":3,\"the_shelf\":3,\"shelf_lamp\":2,\"lammp\":1,\"shelf_lammp\":1,\"activate\":3,\"movie\":3,\"mode\":2,\"F_activate\":2,\"F2_activate_movie\":2,\"activate_movie\":3,\"movie_mode\":2,\"F2_hey_activate\":1,\"hey_activate\":1,\"mde\":1,\"movie_mde\":1,\"run\":4,\"night\":3,\"scene\":4,\"F_run\":3,\"F2_run_the\":3,\"run_the\":4,\"the_night\":3,\"night_scene\":3,\"F2_please_run\":1,\"please_run\":1,\"scene_now\":1,\"niht\":1,\"the_niht\":1,\"niht_scene\":1,\"send\":4,\"home\":3,\"F_send\":3,\"F2_send_the\":3,\"send_the\":4,\"vacuum_home\":3,\"you_send\":1,\"home_please\":1,\"hmoe\":1,\"vacuum_hmoe\":1,\"mute\":3,\"F_mute\":2,\"F2_mute_the\":2,\"mute_the\":3,\"F2_pls_mute\":1,\"pls_mute\":1,\"tv_now\":1,\"muet\":1,\"F_muet\":1,\"F2_muet_the\":1,\"muet_the\":1,\"backyard\":4,\"the_backyard\":4,\"backyard_lamp\":3,\"lamp_please\":1,\"backyard_laamp\":1,\"raise\":3,\"F_raise\":2,\"F2_raise_the\":2,\"raise_the\":3,\"you_raise\":1,\"raie\":1,\"F_raie\":1,\"F2_raie_the\":1,\"raie_the\":1,\"away\":2,\"alarm_to\":3,\"to_away\":2,\"awaay\":1,\"to_awaay\":1},\"question\":{\"which\":12,\"lights\":10,\"are\":24,\"on\":24,\"F_which\":8,\"F2_which_lights\":4,\"L_4\":34,\"which_lights\":6,\"lights_are\":7,\"are_on\":7,\"R_question\":93,\"please\":15,\"F_please\":9,\"F2_please_which\":3,\"L_5\":43,\"please_which\":3,\"R_command\":29,\"for\":4,\"me\":7,\"L_6\":55,\"on_for\":1,\"for_me\":4,\"whicch\":1,\"F_whicch\":1,\"F2_whicch_lights\":1,\"whicch_lights\":1,\"R_search\":14,\"is\":86,\"the\":88,\"front\":6,\"door\":7,\"locked\":3,\"F_is\":25,\"F2_is_the\":16,\"is_the\":57,\"the_front\":6,\"front_door\":6,\"door_locked\":3,\"pls\":9,\"F_pls\":9,\"F2_pls_is\":2,\"pls_is\":2,\"what\":27,\"time\":6,\"it\":10,\"F_what\":17,\"F2_what_time\":2,\"what_time\":4,\"time_is\":3,\"is_it\":10,\"can\":5,\"you\":16,\"F_can\":5,\"F2_can_you\":5,\"can_you\":5,\"you_what\":6,\"whta\":1,\"F_whta\":1,\"F2_whta_time\":1,\"whta_time\":1,\"how\":17,\"many\":5,\"F_how\":12,\"F2_how_many\":3,\"how_many\":5,\"many_lights\":2,\"F2_please_how\":1,\"please_how\":1,\"mayn\":1,\"F2_how_mayn\":1,\"how_mayn\":1,\"mayn_lights\":1,\"who\":4,\"home\":14,\"F_who\":3,\"F2_who_is\":3,\"L_3\":4,\"who_is\":4,\"is_home\":3,\"could\":11,\"F_could\":11,\"F2_could_you\":11,\"could_you\":11,\"you_who\":1,\"home_please\":1,\"hoe\":1,\"is_hoe\":1,\"anyone\":6,\"F2_is_anyone\":4,\"is_anyone\":6,\"anyone_home\":3,\"F2_please_is\":1,\"please_is\":1,\"home_for\":1,\"anone\":1,\"F2_is_anone\":1,\"is_anone\":1,\"anone_home\":1,\"temperature\":2,\"in\":7,\"kitchen\":7,\"F2_what_is\":15,\"what_is\":23,\"the_temperature\":2,\"temperature_in\":2,\"in_the\":7,\"the_kitchen\":7,\"tempertaure\":1,\"the_tempertaure\":1,\"tempertaure_in\":1,\"when\":6,\"did\":10,\"garage\":9,\"open\":13,\"F_when\":4,\"F2_when_did\":1,\"when_did\":2,\"did_the\":7,\"the_garage\":9,\"garage_open\":5,\"F2_please_when\":1,\"please_when\":1,\"whne\":1,\"F_whne\":1,\"F2_whne_did\":1,\"whne_did\":1,\"windows\":7,\"closed\":2,\"F_are\":5,\"F2_are_the\":2,\"are_the\":3,\"the_windows\":3,\"windows_closed\":2,\"F2_pls_are\":2,\"pls_are\":2,\"clsed\":1,\"windows_clsed\":1,\"dishwasher\":2,\"running\":3,\"the_dishwasher\":2,\"dishwasher_running\":2,\"you_is\":3,\"dishhwasher\":1,\"the_dishhwasher\":1,\"dishhwasher_running\":1,\"weather\":2,\"tomorrow\":3,\"the_weather\":2,\"weather_tomorrow\":2,\"F2_pls_what\":2,\"pls_what\":2,\"weahter\":1,\"the_weahter\":1,\"weahter_tomorrow\":1,\"warm\":2,\"outside\":6,\"F2_how_warm\":1,\"how_warm\":2,\"warm_is\":2,\"it_outside\":3,\"you_how\":2,\"waarm\":1,\"F2_how_waarm\":1,\"how_waarm\":1,\"waarm_is\":1,\"opn\":1,\"garage_opn\":1,\"doors\":2,\"F2_which_doors\":1,\"which_doors\":2,\"doors_are\":2,\"are_open\":3,\"F2_pls_which\":1,\"pls_which\":1,\"doos\":1,\"F2_which_doos\":1,\"which_doos\":1,\"doos_are\":1,\"humidity\":4,\"the_humidity\":4,\"humidity_please\":1,\"whhat\":1,\"F_whhat\":1,\"F2_whhat_is\":1,\"whhat_is\":1,\"people\":4,\"many_people\":3,\"people_are\":4,\"are_home\":4,\"F2_pls_how\":2,\"pls_how\":2,\"now\":10,\"home_now\":1,\"mny\":1,\"F2_how_mny\":1,\"how_mny\":1,\"mny_people\":1,\"vacuum\":6,\"charging\":4,\"the_vacuum\":6,\"vacuum_charging\":3,\"hey\":6,\"F_hey\":6,\"F2_hey_is\":4,\"hey_is\":4,\"charging_now\":1,\"vauum\":1,\"the_vauum\":1,\"vauum_charging\":1,\"battery\":3,\"level\":2,\"of\":3,\"phone\":3,\"the_battery\":3,\"battery_level\":2,\"level_of\":2,\"of_the\":3,\"the_phone\":3,\"F2_please_what\":2,\"please_what\":2,\"levle\":1,\"battery_levle\":1,\"levle_of\":1,\"lamp\":2,\"the_lamp\":2,\"lamp_on\":2,\"lmp\":1,\"the_lmp\":1,\"lmp_on\":1,\"unlock\":4,\"F_did\":3,\"F2_did_the\":3,\"door_unlock\":4,\"F2_hey_did\":1,\"hey_did\":1,\"unlock_please\":1,\"font\":1,\"the_font\":1,\"font_door\":1,\"why\":4,\"light\":3,\"F_why\":3,\"F2_why_is\":3,\"why_is\":4,\"the_light\":3,\"light_on\":3,\"F2_hey_why\":1,\"hey_why\":1,\"on_now\":1,\"lihgt\":1,\"the_lihgt\":1,\"lihgt_on\":1,\"power\":4,\"usage\":4,\"right\":3,\"the_power\":4,\"power_usage\":4,\"usage_right\":3,\"right_now\":3,\"now_please\":1,\"rigt\":1,\"usage_rigt\":1,\"rigt_now\":1,\"alarm\":2,\"armed\":3,\"the_alarm\":2,\"alarm_armed\":2,\"allarm\":1,\"the_allarm\":1,\"allarm_armed\":1,\"any\":4,\"F2_are_any\":3,\"are_any\":4,\"any_windows\":4,\"windows_open\":3,\"open_please\":1,\"oppen\":1,\"windows_oppen\":1,\"long\":3,\"has\":6,\"fan\":3,\"been\":2,\"F2_how_long\":2,\"how_long\":3,\"long_has\":3,\"has_the\":6,\"the_fan\":3,\"fan_been\":2,\"been_on\":2,\"beeen\":1,\"fan_beeen\":1,\"beeen_on\":1,\"playing\":4,\"tv\":4,\"is_playing\":4,\"playing_on\":4,\"on_the\":4,\"the_tv\":4,\"tv_please\":1,\"whaat\":2,\"F_whaat\":2,\"F2_whaat_is\":1,\"whaat_is\":1,\"dark\":4,\"F2_is_it\":3,\"it_dark\":4,\"dark_outside\":3,\"outside_for\":1,\"oustide\":1,\"dark_oustide\":1,\"thermostat\":3,\"set\":7,\"to\":3,\"the_thermostat\":3,\"thermostat_set\":3,\"set_to\":3,\"wat\":2,\"F_wat\":2,\"F2_wat_is\":2,\"wat_is\":2,\"does\":3,\"sun\":4,\"F2_when_does\":2,\"when_does\":3,\"does_the\":3,\"the_sun\":4,\"sun_set\":4,\"you_when\":1,\"set_now\":1,\"dose\":1,\"F2_when_dose\":1,\"when_dose\":1,\"dose_the\":1,\"devices\":2,\"unavailable\":3,\"F2_which_devices\":1,\"which_devices\":2,\"devices_are\":2,\"are_unavailable\":3,\"devicees\":1,\"F2_which_devicees\":1,\"which_devicees\":1,\"devicees_are\":1,\"washing\":4,\"machine\":4,\"done\":3,\"the_washing\":4,\"washing_machine\":4,\"machine_done\":3,\"done_now\":1,\"doone\":1,\"machine_doone\":1,\"cold\":3,\"bedroom\":4,\"F2_how_cold\":2,\"how_cold\":3,\"cold_is\":3,\"the_bedroom\":4,\"bedroom_for\":1,\"codl\":1,\"F2_how_codl\":1,\"how_codl\":1,\"codl_is\":1,\"where\":2,\"F_where\":1,\"F2_where_is\":1,\"where_is\":2,\"F2_please_where\":1,\"please_where\":1,\"were\":4,\"F_were\":1,\"F2_were_is\":1,\"were_is\":1,\"tell\":3,\"if\":3,\"F_tell\":2,\"F2_tell_me\":2,\"tell_me\":3,\"me_if\":3,\"if_the\":3,\"garage_is\":3,\"is_open\":2,\"you_tell\":1,\"oen\":1,\"is_oen\":1,\"do\":3,\"we\":3,\"have\":2,\"low\":3,\"batteries\":3,\"F_do\":2,\"F2_do_we\":2,\"do_we\":3,\"we_have\":2,\"have_low\":2,\"low_batteries\":3,\"you_do\":1,\"havve\":1,\"we_havve\":1,\"havve_low\":1,\"forecast\":3,\"the_forecast\":3,\"anyone_in\":3,\"kitchen_now\":1,\"anyne\":1,\"F2_is_anyne\":1,\"is_anyne\":1,\"anyne_in\":1,\"left\":2,\"lights_were\":3,\"were_left\":2,\"left_on\":2,\"letf\":1,\"were_letf\":1,\"letf_on\":1,\"mail\":2,\"come\":3,\"F_has\":2,\"F2_has_the\":2,\"the_mail\":2,\"mail_come\":2,\"you_has\":1,\"maail\":1,\"the_maail\":1,\"maail_come\":1,\"i\":3,\"get\":3,\"time_did\":3,\"did_i\":3,\"i_get\":3,\"get_home\":3,\"F2_whaat_time\":1,\"whaat_time\":1},\"show\":{\"show\":70,\"me\":67,\"the\":115,\"controls\":35,\"for\":46,\"lamp\":14,\"F_show\":49,\"F2_show_me\":30,\"L_6\":78,\"show_me\":42,\"me_the\":37,\"the_controls\":3,\"controls_for\":20,\"for_the\":32,\"the_lamp\":2,\"R_show\":102,\"please\":25,\"F_please\":15,\"F2_please_show\":6,\"please_show\":6,\"laamp\":2,\"the_laamp\":1,\"backyard\":2,\"F_controls\":5,\"F2_controls_for\":5,\"L_5\":32,\"the_backyard\":2,\"backyard_lamp\":2,\"can\":7,\"you\":16,\"F_can\":7,\"F2_can_you\":7,\"can_you\":7,\"you_controls\":1,\"R_question\":7,\"backkyard\":1,\"the_backkyard\":1,\"backkyard_lamp\":1,\"presence\":4,\"detection\":4,\"toggles\":4,\"F2_show_presence\":2,\"L_4\":23,\"show_presence\":3,\"presence_detection\":4,\"detection_toggles\":4,\"you_show\":10,\"toggles_for\":1,\"for_me\":8,\"shhow\":1,\"F_shhow\":1,\"F2_shhow_presence\":1,\"shhow_presence\":1,\"R_search\":14,\"dashboard\":10,\"living\":6,\"room\":11,\"F_dashboard\":3,\"F2_dashboard_for\":3,\"dashboard_for\":7,\"the_living\":3,\"living_room\":6,\"F2_please_dashboard\":1,\"please_dashboard\":1,\"R_command\":21,\"now\":6,\"room_now\":2,\"livnig\":1,\"the_livnig\":1,\"livnig_room\":1,\"all\":7,\"lights\":16,\"in\":11,\"house\":3,\"me_all\":4,\"all_the\":4,\"the_lights\":8,\"lights_in\":4,\"in_the\":11,\"the_house\":3,\"pls\":4,\"F_pls\":4,\"F2_pls_show\":2,\"pls_show\":2,\"house_now\":1,\"houuse\":1,\"the_houuse\":1,\"give\":9,\"thermostat\":7,\"F_give\":6,\"F2_give_me\":6,\"give_me\":9,\"the_thermostat\":7,\"thermostat_controls\":4,\"F2_please_give\":2,\"please_give\":2,\"controls_please\":1,\"gve\":2,\"F_gve\":2,\"F2_gve_me\":2,\"gve_me\":2,\"everything\":7,\"about\":4,\"kitchen\":7,\"F2_show_everything\":2,\"show_everything\":3,\"everything_about\":4,\"about_the\":4,\"the_kitchen\":7,\"could\":9,\"F_could\":9,\"F2_could_you\":9,\"could_you\":9,\"kitchen_please\":1,\"sow\":1,\"F_sow\":1,\"F2_sow_everything\":1,\"sow_everything\":1,\"i\":10,\"want\":7,\"fan\":3,\"F_i\":7,\"F2_i_want\":5,\"i_want\":7,\"want_controls\":2,\"the_fan\":3,\"F2_please_i\":2,\"please_i\":2,\"cntrols\":1,\"want_cntrols\":1,\"cntrols_for\":1,\"sensors\":5,\"bedroom\":7,\"F2_show_the\":5,\"show_the\":8,\"the_sensors\":3,\"sensors_in\":3,\"the_bedroom\":7,\"shw\":1,\"F_shw\":1,\"F2_shw_the\":1,\"shw_the\":1,\"build\":4,\"a\":11,\"security\":4,\"F_build\":3,\"F2_build_a\":3,\"build_a\":4,\"a_dashboard\":6,\"for_security\":4,\"F2_pls_build\":1,\"pls_build\":1,\"security_for\":1,\"dashboarrd\":1,\"a_dashboarrd\":1,\"dashboarrd_for\":1,\"lights_please\":1,\"shwo\":1,\"F_shwo\":1,\"F2_shwo_me\":1,\"shwo_me\":1,\"vacuum\":7,\"the_vacuum\":7,\"F2_please_controls\":1,\"please_controls\":1,\"vacuum_please\":1,\"vcuum\":1,\"the_vcuum\":1,\"devices\":6,\"kitchen_devices\":2,\"hey\":5,\"F_hey\":5,\"F2_hey_show\":3,\"hey_show\":3,\"deviecs\":1,\"kitchen_deviecs\":1,\"display\":5,\"garage\":7,\"F_display\":3,\"F2_display_the\":3,\"display_the\":5,\"the_garage\":7,\"garage_controls\":3,\"F2_hey_display\":1,\"hey_display\":1,\"dsplay\":1,\"F_dsplay\":1,\"F2_dsplay_the\":1,\"dsplay_the\":1,\"need\":2,\"tv\":3,\"remote\":3,\"F2_i_need\":1,\"i_need\":2,\"need_the\":2,\"the_tv\":3,\"tv_remote\":3,\"ned\":1,\"F2_i_ned\":1,\"i_ned\":1,\"ned_the\":1,\"put\":4,\"on\":7,\"screen\":4,\"F_put\":3,\"F2_put_the\":3,\"put_the\":4,\"bedroom_lights\":3,\"lights_on\":3,\"on_screen\":4,\"you_put\":1,\"screen_please\":1,\"ligts\":1,\"bedroom_ligts\":1,\"ligts_on\":1,\"what\":4,\"is\":7,\"dining\":4,\"me_what\":4,\"what_is\":4,\"is_in\":4,\"the_dining\":4,\"dining_room\":4,\"of\":3,\"temperatures\":3,\"me_a\":3,\"dashboard_of\":3,\"of_the\":3,\"the_temperatures\":3,\"power\":3,\"the_power\":3,\"power_sensors\":2,\"sensos\":1,\"power_sensos\":1,\"switches\":2,\"F2_show_all\":2,\"L_3\":7,\"show_all\":3,\"all_switches\":2,\"swicthes\":1,\"all_swicthes\":1,\"bring\":3,\"up\":3,\"shelf\":3,\"F_bring\":2,\"F2_bring_up\":2,\"bring_up\":3,\"up_controls\":3,\"the_shelf\":3,\"shelf_lamp\":2,\"you_bring\":1,\"lammp\":1,\"shelf_lammp\":1,\"alarm\":4,\"panel\":6,\"the_alarm\":4,\"alarm_panel\":3,\"panel_please\":1,\"panle\":1,\"alarm_panle\":1,\"let\":7,\"see\":7,\"cameras\":2,\"F_let\":5,\"F2_let_me\":5,\"let_me\":7,\"me_see\":3,\"see_the\":7,\"the_cameras\":2,\"F2_hey_let\":1,\"hey_let\":1,\"cmeras\":1,\"the_cmeras\":1,\"doors\":3,\"and\":8,\"windows\":4,\"the_doors\":3,\"doors_and\":3,\"and_windows\":4,\"windows_now\":1,\"doorrs\":1,\"the_doorrs\":1,\"doorrs_and\":1,\"make\":4,\"card\":4,\"F_make\":3,\"F2_make_a\":3,\"make_a\":4,\"a_card\":4,\"card_for\":4,\"you_make\":1,\"thermostat_please\":1,\"thermostta\":1,\"the_thermostta\":1,\"batteries\":4,\"the_batteries\":4,\"batteries_for\":1,\"shoow\":2,\"F_shoow\":2,\"F2_shoow_me\":1,\"shoow_me\":1,\"stairs\":4,\"me_controls\":3,\"the_stairs\":4,\"stairs_lamp\":4,\"F2_pls_give\":1,\"pls_give\":1,\"lamp_please\":1,\"conrtols\":1,\"me_conrtols\":1,\"conrtols_for\":1,\"that\":2,\"me_everything\":3,\"everything_that\":2,\"that_is\":2,\"is_on\":3,\"thta\":1,\"everything_thta\":1,\"thta_is\":1,\"F_lights\":2,\"F2_lights_controls\":1,\"L_2\":4,\"lights_controls\":2,\"F2_please_lights\":1,\"please_lights\":1,\"contrrols\":1,\"F2_lights_contrrols\":1,\"lights_contrrols\":1,\"climate\":3,\"F2_show_climate\":2,\"show_climate\":3,\"climate_controls\":3,\"clmate\":1,\"F2_show_clmate\":1,\"show_clmate\":1,\"clmate_controls\":1,\"to\":4,\"front\":3,\"door\":4,\"lock\":4,\"want_to\":4,\"to_see\":4,\"the_front\":3,\"front_door\":3,\"door_lock\":4,\"you_i\":1,\"lock_for\":1,\"frront\":1,\"the_frront\":1,\"frront_door\":1,\"media\":4,\"players\":4,\"the_media\":4,\"media_players\":4,\"F2_please_display\":1,\"please_display\":1,\"players_now\":1,\"dipslay\":1,\"F_dipslay\":1,\"F2_dipslay_the\":1,\"dipslay_the\":1,\"scenes\":2,\"the_scenes\":2,\"scenes_for\":2,\"for_living\":3,\"senes\":1,\"the_senes\":1,\"senes_for\":1,\"outdoor\":3,\"the_outdoor\":3,\"outdoor_lights\":2,\"liights\":1,\"outdoor_liights\":1,\"its\":4,\"status\":3,\"vacuum_and\":4,\"and_its\":4,\"its_status\":3,\"status_for\":1,\"staatus\":1,\"its_staatus\":1,\"control\":4,\"blinds\":3,\"me_control\":4,\"control_the\":4,\"the_blinds\":3,\"you_let\":1,\"blinds_please\":1,\"bllinds\":1,\"the_bllinds\":1,\"timers\":4,\"F2_show_timers\":2,\"show_timers\":3,\"timers_for\":1,\"F2_shoow_timers\":1,\"shoow_timers\":1,\"unavailable\":3,\"F2_show_unavailable\":2,\"show_unavailable\":3,\"unavailable_devices\":3,\"devices_now\":1,\"unavaiilable\":1,\"F2_show_unavaiilable\":1,\"show_unavaiilable\":1,\"unavaiilable_devices\":1,\"sofa\":4,\"the_sofa\":4,\"sofa_lamp\":3,\"lamp_controls\":3,\"sofa_laamp\":1,\"laamp_controls\":1,\"F_panel\":2,\"F2_panel_for\":2,\"panel_for\":3,\"F2_please_panel\":1,\"please_panel\":1,\"garage_please\":1,\"pnael\":1,\"F_pnael\":1,\"F2_pnael_for\":1,\"pnael_for\":1},\"search\":{\"lamp\":4,\"F_lamp\":1,\"F2_lamp\":1,\"L_1\":52,\"R_search\":76,\"lammp\":1,\"F_lammp\":1,\"F2_lammp\":1,\"kitchen\":3,\"F_kitchen\":3,\"F2_kitchen\":1,\"kitcchen\":1,\"F_kitcchen\":1,\"F2_kitcchen\":1,\"low\":2,\"battery\":2,\"F_low\":2,\"F2_low_battery\":1,\"L_2\":22,\"low_battery\":1,\"batterry\":1,\"F2_low_batterry\":1,\"low_batterry\":1,\"doors\":2,\"open\":4,\"F_doors\":1,\"F2_doors_open\":1,\"doors_open\":1,\"dors\":2,\"F_dors\":1,\"F2_dors_open\":1,\"dors_open\":1,\"unavailable\":3,\"F_unavailable\":3,\"F2_unavailable\":1,\"unaavilable\":1,\"F_unaavilable\":1,\"F2_unaavilable\":1,\"temperature\":1,\"F_temperature\":1,\"F2_temperature\":1,\"tepmerature\":1,\"F_tepmerature\":1,\"F2_tepmerature\":1,\"front\":1,\"door\":4,\"F_front\":1,\"F2_front_door\":1,\"front_door\":1,\"frotn\":1,\"F_frotn\":1,\"F2_frotn_door\":1,\"frotn_door\":1,\"lights\":5,\"on\":2,\"F_lights\":1,\"F2_lights_on\":1,\"lights_on\":1,\"lgihts\":1,\"F_lgihts\":1,\"F2_lgihts_on\":1,\"lgihts_on\":1,\"living\":2,\"room\":3,\"scenes\":3,\"F_living\":2,\"F2_living_room\":1,\"L_3\":4,\"living_room\":1,\"room_scenes\":1,\"rooom\":1,\"F2_living_rooom\":1,\"living_rooom\":1,\"rooom_scenes\":1,\"garage\":2,\"F_garage\":2,\"F2_garage\":1,\"gaarage\":1,\"F_gaarage\":1,\"F2_gaarage\":1,\"bedroom\":1,\"fan\":3,\"F_bedroom\":1,\"F2_bedroom_fan\":1,\"bedroom_fan\":1,\"berdoom\":1,\"F_berdoom\":1,\"F2_berdoom_fan\":1,\"berdoom_fan\":1,\"motion\":1,\"F_motion\":1,\"F2_motion\":1,\"motioon\":1,\"F_motioon\":1,\"F2_motioon\":1,\"hall\":2,\"F_hall\":2,\"F2_hall\":2,\"dining\":1,\"F_dining\":1,\"F2_dining_lamp\":1,\"dining_lamp\":1,\"dniing\":1,\"F_dniing\":1,\"F2_dniing_lamp\":1,\"dniing_lamp\":1,\"power\":1,\"F_power\":1,\"F2_power\":1,\"poewr\":1,\"F_poewr\":1,\"F2_poewr\":1,\"sofa\":1,\"F_sofa\":1,\"F2_sofa\":1,\"soaf\":1,\"F_soaf\":1,\"F2_soaf\":1,\"guest\":1,\"F_guest\":1,\"F2_guest_room\":1,\"guest_room\":1,\"room_lights\":2,\"guuest\":1,\"F_guuest\":1,\"F2_guuest_room\":1,\"guuest_room\":1,\"vacuum\":1,\"F_vacuum\":1,\"F2_vacuum\":1,\"vacuuum\":1,\"F_vacuuum\":1,\"F2_vacuuum\":1,\"thermostat\":1,\"F_thermostat\":1,\"F2_thermostat\":1,\"thremostat\":1,\"F_thremostat\":1,\"F2_thremostat\":1,\"humidity\":1,\"F_humidity\":1,\"F2_humidity\":1,\"humiddity\":1,\"F_humiddity\":1,\"F2_humiddity\":1,\"shelf\":1,\"F_shelf\":1,\"F2_shelf\":1,\"self\":1,\"F_self\":1,\"F2_self\":1,\"F_battery\":1,\"F2_battery\":1,\"batetry\":1,\"F_batetry\":1,\"F2_batetry\":1,\"windows\":1,\"F_windows\":1,\"F2_windows\":1,\"winodws\":1,\"F_winodws\":1,\"F2_winodws\":1,\"alarm\":1,\"F_alarm\":1,\"F2_alarm\":1,\"aalrm\":1,\"F_aalrm\":1,\"F2_aalrm\":1,\"porch\":1,\"F_porch\":1,\"F2_porch\":1,\"pocrh\":1,\"F_pocrh\":1,\"F2_pocrh\":1,\"stairs\":2,\"F_stairs\":2,\"F2_stairs_lamp\":1,\"stairs_lamp\":1,\"lmp\":1,\"F2_stairs_lmp\":1,\"stairs_lmp\":1,\"tv\":1,\"F_tv\":1,\"F2_tv\":1,\"blinds\":1,\"F_blinds\":1,\"F2_blinds\":1,\"blnds\":1,\"F_blnds\":1,\"F2_blnds\":1,\"backyard\":1,\"F_backyard\":1,\"F2_backyard\":1,\"bakyard\":1,\"F_bakyard\":1,\"F2_bakyard\":1,\"F_fan\":1,\"F2_fan\":1,\"F_scenes\":1,\"F2_scenes\":1,\"scnes\":1,\"F_scnes\":1,\"F2_scnes\":1,\"presence\":1,\"F_presence\":1,\"F2_presence\":1,\"presene\":1,\"F_presene\":1,\"F2_presene\":1,\"dishwasher\":1,\"F_dishwasher\":1,\"F2_dishwasher\":1,\"dihswasher\":1,\"F_dihswasher\":1,\"F2_dihswasher\":1,\"F2_garage_door\":1,\"garage_door\":1,\"garaeg\":1,\"F_garaeg\":1,\"F2_garaeg_door\":1,\"garaeg_door\":1,\"F2_kitchen_lights\":1,\"kitchen_lights\":1,\"lighs\":1,\"F2_kitchen_lighs\":1,\"kitchen_lighs\":1,\"F_open\":2,\"F2_open_doors\":1,\"open_doors\":1,\"R_command\":2,\"F2_open_dors\":1,\"open_dors\":1,\"sensor\":1,\"F_sensor\":1,\"F2_sensor\":1,\"seensor\":1,\"F_seensor\":1,\"F2_seensor\":1,\"F2_unavailable_lights\":1,\"unavailable_lights\":1,\"ligghts\":1,\"F2_unavailable_ligghts\":1,\"unavailable_ligghts\":1,\"energy\":1,\"F_energy\":1,\"F2_energy\":1,\"eergy\":1,\"F_eergy\":1,\"F2_eergy\":1,\"light\":1,\"F_light\":1,\"F2_light\":1,\"liht\":1,\"F_liht\":1,\"F2_liht\":1}},{\"navigate\":1655,\"command\":1721,\"question\":1866,\"show\":2084,\"search\":450},[\"go\",\"to\",\"living\",\"room\",\"F_go\",\"F2_go_to\",\"L_4\",\"go_to\",\"to_living\",\"living_room\",\"R_navigate\",\"can\",\"you\",\"F_can\",\"F2_can_you\",\"L_6\",\"can_you\",\"you_go\",\"R_question\",\"now\",\"L_5\",\"room_now\",\"livign\",\"to_livign\",\"livign_room\",\"open\",\"the\",\"kitchen\",\"F_open\",\"F2_open_the\",\"L_3\",\"open_the\",\"the_kitchen\",\"R_command\",\"you_open\",\"kitchen_now\",\"ktichen\",\"the_ktichen\",\"take\",\"me\",\"history\",\"F_take\",\"F2_take_me\",\"take_me\",\"me_to\",\"to_history\",\"you_take\",\"please\",\"history_please\",\"tkae\",\"F_tkae\",\"F2_tkae_me\",\"tkae_me\",\"R_search\",\"switch\",\"guest\",\"view\",\"F_switch\",\"F2_switch_to\",\"switch_to\",\"to_guest\",\"guest_room\",\"room_view\",\"pls\",\"F_pls\",\"F2_pls_switch\",\"pls_switch\",\"view_please\",\"gest\",\"to_gest\",\"gest_room\",\"settings\",\"F2_open_settings\",\"L_2\",\"open_settings\",\"F2_pls_open\",\"pls_open\",\"settings_please\",\"oen\",\"F_oen\",\"F2_oen_settings\",\"oen_settings\",\"energy\",\"to_energy\",\"could\",\"F_could\",\"F2_could_you\",\"could_you\",\"energy_now\",\"eenrgy\",\"to_eenrgy\",\"show\",\"bedroom\",\"page\",\"F_show\",\"F2_show_me\",\"show_me\",\"me_the\",\"the_bedroom\",\"bedroom_page\",\"R_show\",\"F_please\",\"F2_please_show\",\"please_show\",\"shwo\",\"F_shwo\",\"F2_shwo_me\",\"shwo_me\",\"navigate\",\"dining\",\"F_navigate\",\"F2_navigate_to\",\"navigate_to\",\"to_dining\",\"F2_please_navigate\",\"please_navigate\",\"for\",\"dining_for\",\"for_me\",\"diniing\",\"to_diniing\",\"jump\",\"stairs\",\"F_jump\",\"F2_jump_to\",\"jump_to\",\"to_stairs\",\"F2_pls_jump\",\"pls_jump\",\"stairs_please\",\"satirs\",\"to_satirs\",\"vacuum\",\"dashboard\",\"the_vacuum\",\"vacuum_dashboard\",\"dashboard_please\",\"dashbooard\",\"vacuum_dashbooard\",\"alex\",\"to_alex\",\"allex\",\"to_allex\",\"logbook\",\"to_the\",\"the_logbook\",\"logbook_for\",\"tae\",\"F_tae\",\"F2_tae_me\",\"tae_me\",\"F2_open_bedroom\",\"open_bedroom\",\"oepn\",\"F_oepn\",\"F2_oepn_bedroom\",\"oepn_bedroom\",\"outdoor\",\"to_outdoor\",\"F2_please_go\",\"please_go\",\"outdoor_please\",\"outodor\",\"to_outodor\",\"home\",\"me_home\",\"back\",\"F2_go_back\",\"go_back\",\"back_to\",\"the_home\",\"home_view\",\"hey\",\"F_hey\",\"F2_hey_go\",\"hey_go\",\"view_now\",\"hoome\",\"the_hoome\",\"hoome_view\",\"map\",\"the_map\",\"oppen\",\"F_oppen\",\"F2_oppen_the\",\"oppen_the\",\"F2_show_the\",\"show_the\",\"the_energy\",\"energy_dashboard\",\"you_show\",\"dashboard_now\",\"shw\",\"F_shw\",\"F2_shw_the\",\"shw_the\",\"media\",\"browser\",\"the_media\",\"media_browser\",\"F2_pls_go\",\"pls_go\",\"medai\",\"the_medai\",\"medai_browser\",\"developer\",\"tools\",\"F2_open_developer\",\"open_developer\",\"developer_tools\",\"F2_hey_open\",\"hey_open\",\"F2_oepn_developer\",\"oepn_developer\",\"security\",\"to_security\",\"F2_pls_take\",\"pls_take\",\"takke\",\"F_takke\",\"F2_takke_me\",\"takke_me\",\"climate\",\"F2_open_climate\",\"open_climate\",\"climate_page\",\"page_now\",\"climae\",\"F2_open_climae\",\"open_climae\",\"climae_page\",\"garage\",\"the_garage\",\"garage_view\",\"F2_pls_navigate\",\"pls_navigate\",\"navvigate\",\"F_navvigate\",\"F2_navvigate_to\",\"navvigate_to\",\"alex_dashboard\",\"you_switch\",\"swtch\",\"F_swtch\",\"F2_swtch_to\",\"swtch_to\",\"lights\",\"F2_open_lights\",\"open_lights\",\"lights_page\",\"page_please\",\"pagge\",\"lights_pagge\",\"maintenance\",\"to_maintenance\",\"maintenance_now\",\"maintnance\",\"to_maintnance\",\"head\",\"F_head\",\"F2_head_to\",\"head_to\",\"kitchen_view\",\"F2_please_head\",\"please_head\",\"viwe\",\"kitchen_viwe\",\"bring\",\"up\",\"F_bring\",\"F2_bring_up\",\"bring_up\",\"up_the\",\"the_settings\",\"F2_please_bring\",\"please_bring\",\"settings_for\",\"brng\",\"F_brng\",\"F2_brng_up\",\"brng_up\",\"the_stairs\",\"tke\",\"F_tke\",\"F2_tke_me\",\"tke_me\",\"dining_room\",\"diniing_room\",\"the_guest\",\"F2_oen_the\",\"oen_the\",\"F2_go_home\",\"go_home\",\"home_please\",\"hoem\",\"F2_go_hoem\",\"go_hoem\",\"test\",\"the_test\",\"test_dashboard\",\"opne\",\"F_opne\",\"F2_opne_the\",\"opne_the\",\"the_history\",\"history_page\",\"historry\",\"the_historry\",\"historry_page\",\"vacuum_view\",\"F2_please_switch\",\"please_switch\",\"vcauum\",\"the_vcauum\",\"vcauum_view\",\"automations\",\"F2_open_automations\",\"open_automations\",\"automatios\",\"F2_open_automatios\",\"open_automatios\",\"scripts\",\"to_scripts\",\"sccripts\",\"to_sccripts\",\"logboko\",\"the_logboko\",\"to_settings\",\"you_navigate\",\"navigatte\",\"F_navigatte\",\"F2_navigatte_to\",\"navigatte_to\",\"controls\",\"the_controls\",\"controls_page\",\"contrls\",\"the_contrls\",\"contrls_page\",\"turn\",\"off\",\"lamp\",\"F_turn\",\"F2_turn_off\",\"turn_off\",\"off_the\",\"the_lamp\",\"F2_pls_turn\",\"pls_turn\",\"lamp_for\",\"laamp\",\"the_laamp\",\"on\",\"light\",\"F2_turn_on\",\"turn_on\",\"on_the\",\"kitchen_light\",\"you_turn\",\"light_please\",\"liight\",\"kitchen_liight\",\"unlock\",\"front\",\"door\",\"F_unlock\",\"F2_unlock_the\",\"unlock_the\",\"the_front\",\"front_door\",\"F2_pls_unlock\",\"pls_unlock\",\"door_for\",\"frnt\",\"the_frnt\",\"frnt_door\",\"lock\",\"F_lock\",\"F2_lock_the\",\"lock_the\",\"the_door\",\"F2_please_lock\",\"please_lock\",\"door_now\",\"lcok\",\"F_lcok\",\"F2_lcok_the\",\"lcok_the\",\"garage_for\",\"grage\",\"the_grage\",\"close\",\"blinds\",\"F_close\",\"F2_close_the\",\"close_the\",\"the_blinds\",\"you_close\",\"blinds_now\",\"cllose\",\"F_cllose\",\"F2_cllose_the\",\"cllose_the\",\"set\",\"thermostat\",\"70\",\"F_set\",\"F2_set_the\",\"set_the\",\"the_thermostat\",\"thermostat_to\",\"to_70\",\"F2_please_set\",\"please_set\",\"70_for\",\"tehrmostat\",\"the_tehrmostat\",\"tehrmostat_to\",\"dim\",\"40\",\"F_dim\",\"F2_dim_the\",\"dim_the\",\"the_living\",\"room_lights\",\"lights_to\",\"to_40\",\"F2_please_dim\",\"please_dim\",\"ligts\",\"room_ligts\",\"ligts_to\",\"everything\",\"in\",\"off_everything\",\"everything_in\",\"in_the\",\"start\",\"F_start\",\"F2_start_the\",\"start_the\",\"you_start\",\"vacuum_now\",\"vauum\",\"the_vauum\",\"stop\",\"fan\",\"F_stop\",\"F2_stop_the\",\"stop_the\",\"the_fan\",\"F2_pls_stop\",\"pls_stop\",\"stpo\",\"F_stpo\",\"F2_stpo_the\",\"stpo_the\",\"arm\",\"alarm\",\"F_arm\",\"F2_arm_the\",\"arm_the\",\"the_alarm\",\"F2_pls_arm\",\"pls_arm\",\"aalrm\",\"the_aalrm\",\"tv\",\"F2_switch_off\",\"switch_off\",\"the_tv\",\"F2_hey_switch\",\"hey_switch\",\"swittch\",\"F_swittch\",\"F2_swittch_off\",\"swittch_off\",\"play\",\"some\",\"music\",\"F_play\",\"F2_play_some\",\"play_some\",\"some_music\",\"you_play\",\"muisc\",\"some_muisc\",\"pause\",\"F_pause\",\"F2_pause_the\",\"pause_the\",\"you_pause\",\"paue\",\"F_paue\",\"F2_paue_the\",\"paue_the\",\"volume\",\"F2_turn_the\",\"turn_the\",\"the_volume\",\"volume_up\",\"F2_hey_turn\",\"hey_turn\",\"turrn\",\"F_turrn\",\"F2_turrn_the\",\"turrn_the\",\"68\",\"degrees\",\"bedroom_to\",\"to_68\",\"68_degrees\",\"deggrees\",\"68_deggrees\",\"garage_door\",\"F2_please_close\",\"please_close\",\"doro\",\"garage_doro\",\"house\",\"F2_lock_up\",\"lock_up\",\"the_house\",\"you_lock\",\"F2_lcok_up\",\"lcok_up\",\"porch\",\"the_porch\",\"porch_light\",\"light_for\",\"tun\",\"F_tun\",\"F2_tun_on\",\"tun_on\",\"disarm\",\"F_disarm\",\"F2_disarm_the\",\"disarm_the\",\"F2_hey_disarm\",\"hey_disarm\",\"alarm_now\",\"alaarm\",\"the_alaarm\",\"room_blinds\",\"all\",\"off_all\",\"all_lights\",\"lights_for\",\"lightts\",\"all_lightts\",\"make\",\"brighter\",\"F_make\",\"F2_make_the\",\"make_the\",\"lamp_brighter\",\"F2_please_make\",\"please_make\",\"brighter_now\",\"maek\",\"F_maek\",\"F2_maek_the\",\"maek_the\",\"sofa\",\"30\",\"percent\",\"the_sofa\",\"sofa_lamp\",\"lamp_to\",\"to_30\",\"30_percent\",\"you_set\",\"percnt\",\"30_percnt\",\"dishwasher\",\"the_dishwasher\",\"dishwasher_now\",\"sart\",\"F_sart\",\"F2_sart_the\",\"sart_the\",\"F2_hey_stop\",\"hey_stop\",\"fan_on\",\"trun\",\"F_trun\",\"F2_trun_the\",\"trun_the\",\"shut\",\"F_shut\",\"F2_shut_the\",\"shut_the\",\"you_shut\",\"shhut\",\"F_shhut\",\"F2_shhut_the\",\"shhut_the\",\"heater\",\"F2_switch_on\",\"switch_on\",\"the_heater\",\"swicth\",\"F_swicth\",\"F2_swicth_on\",\"swicth_on\",\"F2_please_turn\",\"please_turn\",\"you_please\",\"kitchn\",\"the_kitchn\",\"kitchn_light\",\"F2_please_can\",\"please_can\",\"fan_now\",\"you_tun\",\"shelf\",\"the_shelf\",\"shelf_lamp\",\"lammp\",\"shelf_lammp\",\"activate\",\"movie\",\"mode\",\"F_activate\",\"F2_activate_movie\",\"activate_movie\",\"movie_mode\",\"F2_hey_activate\",\"hey_activate\",\"mde\",\"movie_mde\",\"run\",\"night\",\"scene\",\"F_run\",\"F2_run_the\",\"run_the\",\"the_night\",\"night_scene\",\"F2_please_run\",\"please_run\",\"scene_now\",\"niht\",\"the_niht\",\"niht_scene\",\"send\",\"F_send\",\"F2_send_the\",\"send_the\",\"vacuum_home\",\"you_send\",\"hmoe\",\"vacuum_hmoe\",\"mute\",\"F_mute\",\"F2_mute_the\",\"mute_the\",\"F2_pls_mute\",\"pls_mute\",\"tv_now\",\"muet\",\"F_muet\",\"F2_muet_the\",\"muet_the\",\"backyard\",\"the_backyard\",\"backyard_lamp\",\"lamp_please\",\"backyard_laamp\",\"raise\",\"F_raise\",\"F2_raise_the\",\"raise_the\",\"you_raise\",\"raie\",\"F_raie\",\"F2_raie_the\",\"raie_the\",\"away\",\"alarm_to\",\"to_away\",\"awaay\",\"to_awaay\",\"which\",\"are\",\"F_which\",\"F2_which_lights\",\"which_lights\",\"lights_are\",\"are_on\",\"F2_please_which\",\"please_which\",\"on_for\",\"whicch\",\"F_whicch\",\"F2_whicch_lights\",\"whicch_lights\",\"is\",\"locked\",\"F_is\",\"F2_is_the\",\"is_the\",\"door_locked\",\"F2_pls_is\",\"pls_is\",\"what\",\"time\",\"it\",\"F_what\",\"F2_what_time\",\"what_time\",\"time_is\",\"is_it\",\"you_what\",\"whta\",\"F_whta\",\"F2_whta_time\",\"whta_time\",\"how\",\"many\",\"F_how\",\"F2_how_many\",\"how_many\",\"many_lights\",\"F2_please_how\",\"please_how\",\"mayn\",\"F2_how_mayn\",\"how_mayn\",\"mayn_lights\",\"who\",\"F_who\",\"F2_who_is\",\"who_is\",\"is_home\",\"you_who\",\"hoe\",\"is_hoe\",\"anyone\",\"F2_is_anyone\",\"is_anyone\",\"anyone_home\",\"F2_please_is\",\"please_is\",\"home_for\",\"anone\",\"F2_is_anone\",\"is_anone\",\"anone_home\",\"temperature\",\"F2_what_is\",\"what_is\",\"the_temperature\",\"temperature_in\",\"tempertaure\",\"the_tempertaure\",\"tempertaure_in\",\"when\",\"did\",\"F_when\",\"F2_when_did\",\"when_did\",\"did_the\",\"garage_open\",\"F2_please_when\",\"please_when\",\"whne\",\"F_whne\",\"F2_whne_did\",\"whne_did\",\"windows\",\"closed\",\"F_are\",\"F2_are_the\",\"are_the\",\"the_windows\",\"windows_closed\",\"F2_pls_are\",\"pls_are\",\"clsed\",\"windows_clsed\",\"running\",\"dishwasher_running\",\"you_is\",\"dishhwasher\",\"the_dishhwasher\",\"dishhwasher_running\",\"weather\",\"tomorrow\",\"the_weather\",\"weather_tomorrow\",\"F2_pls_what\",\"pls_what\",\"weahter\",\"the_weahter\",\"weahter_tomorrow\",\"warm\",\"outside\",\"F2_how_warm\",\"how_warm\",\"warm_is\",\"it_outside\",\"you_how\",\"waarm\",\"F2_how_waarm\",\"how_waarm\",\"waarm_is\",\"opn\",\"garage_opn\",\"doors\",\"F2_which_doors\",\"which_doors\",\"doors_are\",\"are_open\",\"F2_pls_which\",\"pls_which\",\"doos\",\"F2_which_doos\",\"which_doos\",\"doos_are\",\"humidity\",\"the_humidity\",\"humidity_please\",\"whhat\",\"F_whhat\",\"F2_whhat_is\",\"whhat_is\",\"people\",\"many_people\",\"people_are\",\"are_home\",\"F2_pls_how\",\"pls_how\",\"home_now\",\"mny\",\"F2_how_mny\",\"how_mny\",\"mny_people\",\"charging\",\"vacuum_charging\",\"F2_hey_is\",\"hey_is\",\"charging_now\",\"vauum_charging\",\"battery\",\"level\",\"of\",\"phone\",\"the_battery\",\"battery_level\",\"level_of\",\"of_the\",\"the_phone\",\"F2_please_what\",\"please_what\",\"levle\",\"battery_levle\",\"levle_of\",\"lamp_on\",\"lmp\",\"the_lmp\",\"lmp_on\",\"F_did\",\"F2_did_the\",\"door_unlock\",\"F2_hey_did\",\"hey_did\",\"unlock_please\",\"font\",\"the_font\",\"font_door\",\"why\",\"F_why\",\"F2_why_is\",\"why_is\",\"the_light\",\"light_on\",\"F2_hey_why\",\"hey_why\",\"on_now\",\"lihgt\",\"the_lihgt\",\"lihgt_on\",\"power\",\"usage\",\"right\",\"the_power\",\"power_usage\",\"usage_right\",\"right_now\",\"now_please\",\"rigt\",\"usage_rigt\",\"rigt_now\",\"armed\",\"alarm_armed\",\"allarm\",\"the_allarm\",\"allarm_armed\",\"any\",\"F2_are_any\",\"are_any\",\"any_windows\",\"windows_open\",\"open_please\",\"windows_oppen\",\"long\",\"has\",\"been\",\"F2_how_long\",\"how_long\",\"long_has\",\"has_the\",\"fan_been\",\"been_on\",\"beeen\",\"fan_beeen\",\"beeen_on\",\"playing\",\"is_playing\",\"playing_on\",\"tv_please\",\"whaat\",\"F_whaat\",\"F2_whaat_is\",\"whaat_is\",\"dark\",\"F2_is_it\",\"it_dark\",\"dark_outside\",\"outside_for\",\"oustide\",\"dark_oustide\",\"thermostat_set\",\"set_to\",\"wat\",\"F_wat\",\"F2_wat_is\",\"wat_is\",\"does\",\"sun\",\"F2_when_does\",\"when_does\",\"does_the\",\"the_sun\",\"sun_set\",\"you_when\",\"set_now\",\"dose\",\"F2_when_dose\",\"when_dose\",\"dose_the\",\"devices\",\"unavailable\",\"F2_which_devices\",\"which_devices\",\"devices_are\",\"are_unavailable\",\"devicees\",\"F2_which_devicees\",\"which_devicees\",\"devicees_are\",\"washing\",\"machine\",\"done\",\"the_washing\",\"washing_machine\",\"machine_done\",\"done_now\",\"doone\",\"machine_doone\",\"cold\",\"F2_how_cold\",\"how_cold\",\"cold_is\",\"bedroom_for\",\"codl\",\"F2_how_codl\",\"how_codl\",\"codl_is\",\"where\",\"F_where\",\"F2_where_is\",\"where_is\",\"F2_please_where\",\"please_where\",\"were\",\"F_were\",\"F2_were_is\",\"were_is\",\"tell\",\"if\",\"F_tell\",\"F2_tell_me\",\"tell_me\",\"me_if\",\"if_the\",\"garage_is\",\"is_open\",\"you_tell\",\"is_oen\",\"do\",\"we\",\"have\",\"low\",\"batteries\",\"F_do\",\"F2_do_we\",\"do_we\",\"we_have\",\"have_low\",\"low_batteries\",\"you_do\",\"havve\",\"we_havve\",\"havve_low\",\"forecast\",\"the_forecast\",\"anyone_in\",\"anyne\",\"F2_is_anyne\",\"is_anyne\",\"anyne_in\",\"left\",\"lights_were\",\"were_left\",\"left_on\",\"letf\",\"were_letf\",\"letf_on\",\"mail\",\"come\",\"F_has\",\"F2_has_the\",\"the_mail\",\"mail_come\",\"you_has\",\"maail\",\"the_maail\",\"maail_come\",\"i\",\"get\",\"time_did\",\"did_i\",\"i_get\",\"get_home\",\"F2_whaat_time\",\"whaat_time\",\"controls_for\",\"for_the\",\"F_controls\",\"F2_controls_for\",\"you_controls\",\"backkyard\",\"the_backkyard\",\"backkyard_lamp\",\"presence\",\"detection\",\"toggles\",\"F2_show_presence\",\"show_presence\",\"presence_detection\",\"detection_toggles\",\"toggles_for\",\"shhow\",\"F_shhow\",\"F2_shhow_presence\",\"shhow_presence\",\"F_dashboard\",\"F2_dashboard_for\",\"dashboard_for\",\"F2_please_dashboard\",\"please_dashboard\",\"livnig\",\"the_livnig\",\"livnig_room\",\"me_all\",\"all_the\",\"the_lights\",\"lights_in\",\"F2_pls_show\",\"pls_show\",\"house_now\",\"houuse\",\"the_houuse\",\"give\",\"F_give\",\"F2_give_me\",\"give_me\",\"thermostat_controls\",\"F2_please_give\",\"please_give\",\"controls_please\",\"gve\",\"F_gve\",\"F2_gve_me\",\"gve_me\",\"about\",\"F2_show_everything\",\"show_everything\",\"everything_about\",\"about_the\",\"kitchen_please\",\"sow\",\"F_sow\",\"F2_sow_everything\",\"sow_everything\",\"want\",\"F_i\",\"F2_i_want\",\"i_want\",\"want_controls\",\"F2_please_i\",\"please_i\",\"cntrols\",\"want_cntrols\",\"cntrols_for\",\"sensors\",\"the_sensors\",\"sensors_in\",\"build\",\"a\",\"F_build\",\"F2_build_a\",\"build_a\",\"a_dashboard\",\"for_security\",\"F2_pls_build\",\"pls_build\",\"security_for\",\"dashboarrd\",\"a_dashboarrd\",\"dashboarrd_for\",\"lights_please\",\"F2_please_controls\",\"please_controls\",\"vacuum_please\",\"vcuum\",\"the_vcuum\",\"kitchen_devices\",\"F2_hey_show\",\"hey_show\",\"deviecs\",\"kitchen_deviecs\",\"display\",\"F_display\",\"F2_display_the\",\"display_the\",\"garage_controls\",\"F2_hey_display\",\"hey_display\",\"dsplay\",\"F_dsplay\",\"F2_dsplay_the\",\"dsplay_the\",\"need\",\"remote\",\"F2_i_need\",\"i_need\",\"need_the\",\"tv_remote\",\"ned\",\"F2_i_ned\",\"i_ned\",\"ned_the\",\"put\",\"screen\",\"F_put\",\"F2_put_the\",\"put_the\",\"bedroom_lights\",\"lights_on\",\"on_screen\",\"you_put\",\"screen_please\",\"bedroom_ligts\",\"ligts_on\",\"me_what\",\"is_in\",\"the_dining\",\"temperatures\",\"me_a\",\"dashboard_of\",\"the_temperatures\",\"power_sensors\",\"sensos\",\"power_sensos\",\"switches\",\"F2_show_all\",\"show_all\",\"all_switches\",\"swicthes\",\"all_swicthes\",\"up_controls\",\"you_bring\",\"panel\",\"alarm_panel\",\"panel_please\",\"panle\",\"alarm_panle\",\"let\",\"see\",\"cameras\",\"F_let\",\"F2_let_me\",\"let_me\",\"me_see\",\"see_the\",\"the_cameras\",\"F2_hey_let\",\"hey_let\",\"cmeras\",\"the_cmeras\",\"and\",\"the_doors\",\"doors_and\",\"and_windows\",\"windows_now\",\"doorrs\",\"the_doorrs\",\"doorrs_and\",\"card\",\"F2_make_a\",\"make_a\",\"a_card\",\"card_for\",\"you_make\",\"thermostat_please\",\"thermostta\",\"the_thermostta\",\"the_batteries\",\"batteries_for\",\"shoow\",\"F_shoow\",\"F2_shoow_me\",\"shoow_me\",\"me_controls\",\"stairs_lamp\",\"F2_pls_give\",\"pls_give\",\"conrtols\",\"me_conrtols\",\"conrtols_for\",\"that\",\"me_everything\",\"everything_that\",\"that_is\",\"is_on\",\"thta\",\"everything_thta\",\"thta_is\",\"F_lights\",\"F2_lights_controls\",\"lights_controls\",\"F2_please_lights\",\"please_lights\",\"contrrols\",\"F2_lights_contrrols\",\"lights_contrrols\",\"F2_show_climate\",\"show_climate\",\"climate_controls\",\"clmate\",\"F2_show_clmate\",\"show_clmate\",\"clmate_controls\",\"want_to\",\"to_see\",\"door_lock\",\"you_i\",\"lock_for\",\"frront\",\"the_frront\",\"frront_door\",\"players\",\"media_players\",\"F2_please_display\",\"please_display\",\"players_now\",\"dipslay\",\"F_dipslay\",\"F2_dipslay_the\",\"dipslay_the\",\"scenes\",\"the_scenes\",\"scenes_for\",\"for_living\",\"senes\",\"the_senes\",\"senes_for\",\"the_outdoor\",\"outdoor_lights\",\"liights\",\"outdoor_liights\",\"its\",\"status\",\"vacuum_and\",\"and_its\",\"its_status\",\"status_for\",\"staatus\",\"its_staatus\",\"control\",\"me_control\",\"control_the\",\"you_let\",\"blinds_please\",\"bllinds\",\"the_bllinds\",\"timers\",\"F2_show_timers\",\"show_timers\",\"timers_for\",\"F2_shoow_timers\",\"shoow_timers\",\"F2_show_unavailable\",\"show_unavailable\",\"unavailable_devices\",\"devices_now\",\"unavaiilable\",\"F2_show_unavaiilable\",\"show_unavaiilable\",\"unavaiilable_devices\",\"lamp_controls\",\"sofa_laamp\",\"laamp_controls\",\"F_panel\",\"F2_panel_for\",\"panel_for\",\"F2_please_panel\",\"please_panel\",\"garage_please\",\"pnael\",\"F_pnael\",\"F2_pnael_for\",\"pnael_for\",\"F_lamp\",\"F2_lamp\",\"L_1\",\"F_lammp\",\"F2_lammp\",\"F_kitchen\",\"F2_kitchen\",\"kitcchen\",\"F_kitcchen\",\"F2_kitcchen\",\"F_low\",\"F2_low_battery\",\"low_battery\",\"batterry\",\"F2_low_batterry\",\"low_batterry\",\"F_doors\",\"F2_doors_open\",\"doors_open\",\"dors\",\"F_dors\",\"F2_dors_open\",\"dors_open\",\"F_unavailable\",\"F2_unavailable\",\"unaavilable\",\"F_unaavilable\",\"F2_unaavilable\",\"F_temperature\",\"F2_temperature\",\"tepmerature\",\"F_tepmerature\",\"F2_tepmerature\",\"F_front\",\"F2_front_door\",\"frotn\",\"F_frotn\",\"F2_frotn_door\",\"frotn_door\",\"F2_lights_on\",\"lgihts\",\"F_lgihts\",\"F2_lgihts_on\",\"lgihts_on\",\"F_living\",\"F2_living_room\",\"room_scenes\",\"rooom\",\"F2_living_rooom\",\"living_rooom\",\"rooom_scenes\",\"F_garage\",\"F2_garage\",\"gaarage\",\"F_gaarage\",\"F2_gaarage\",\"F_bedroom\",\"F2_bedroom_fan\",\"bedroom_fan\",\"berdoom\",\"F_berdoom\",\"F2_berdoom_fan\",\"berdoom_fan\",\"motion\",\"F_motion\",\"F2_motion\",\"motioon\",\"F_motioon\",\"F2_motioon\",\"hall\",\"F_hall\",\"F2_hall\",\"F_dining\",\"F2_dining_lamp\",\"dining_lamp\",\"dniing\",\"F_dniing\",\"F2_dniing_lamp\",\"dniing_lamp\",\"F_power\",\"F2_power\",\"poewr\",\"F_poewr\",\"F2_poewr\",\"F_sofa\",\"F2_sofa\",\"soaf\",\"F_soaf\",\"F2_soaf\",\"F_guest\",\"F2_guest_room\",\"guuest\",\"F_guuest\",\"F2_guuest_room\",\"guuest_room\",\"F_vacuum\",\"F2_vacuum\",\"vacuuum\",\"F_vacuuum\",\"F2_vacuuum\",\"F_thermostat\",\"F2_thermostat\",\"thremostat\",\"F_thremostat\",\"F2_thremostat\",\"F_humidity\",\"F2_humidity\",\"humiddity\",\"F_humiddity\",\"F2_humiddity\",\"F_shelf\",\"F2_shelf\",\"self\",\"F_self\",\"F2_self\",\"F_battery\",\"F2_battery\",\"batetry\",\"F_batetry\",\"F2_batetry\",\"F_windows\",\"F2_windows\",\"winodws\",\"F_winodws\",\"F2_winodws\",\"F_alarm\",\"F2_alarm\",\"F_aalrm\",\"F2_aalrm\",\"F_porch\",\"F2_porch\",\"pocrh\",\"F_pocrh\",\"F2_pocrh\",\"F_stairs\",\"F2_stairs_lamp\",\"F2_stairs_lmp\",\"stairs_lmp\",\"F_tv\",\"F2_tv\",\"F_blinds\",\"F2_blinds\",\"blnds\",\"F_blnds\",\"F2_blnds\",\"F_backyard\",\"F2_backyard\",\"bakyard\",\"F_bakyard\",\"F2_bakyard\",\"F_fan\",\"F2_fan\",\"F_scenes\",\"F2_scenes\",\"scnes\",\"F_scnes\",\"F2_scnes\",\"F_presence\",\"F2_presence\",\"presene\",\"F_presene\",\"F2_presene\",\"F_dishwasher\",\"F2_dishwasher\",\"dihswasher\",\"F_dihswasher\",\"F2_dihswasher\",\"F2_garage_door\",\"garaeg\",\"F_garaeg\",\"F2_garaeg_door\",\"garaeg_door\",\"F2_kitchen_lights\",\"kitchen_lights\",\"lighs\",\"F2_kitchen_lighs\",\"kitchen_lighs\",\"F2_open_doors\",\"open_doors\",\"F2_open_dors\",\"open_dors\",\"sensor\",\"F_sensor\",\"F2_sensor\",\"seensor\",\"F_seensor\",\"F2_seensor\",\"F2_unavailable_lights\",\"unavailable_lights\",\"ligghts\",\"F2_unavailable_ligghts\",\"unavailable_ligghts\",\"F_energy\",\"F2_energy\",\"eergy\",\"F_eergy\",\"F2_eergy\",\"F_light\",\"F2_light\",\"liht\",\"F_liht\",\"F2_liht\"]]"), HN = [
+})))(), 1), GN = /*#__PURE__*/ JSON.parse("[{\"considerOnlyPresence\":true,\"smoothingFactor\":1},{\"navigate\":198,\"command\":194,\"question\":197,\"status\":199,\"show\":198,\"search\":110},{\"navigate\":{\"go\":50,\"to\":112,\"living\":7,\"room\":20,\"F_go\":36,\"F2_go_to\":30,\"L_4\":45,\"go_to\":42,\"to_living\":3,\"living_room\":6,\"R_navigate\":65,\"can\":13,\"you\":24,\"F_can\":13,\"F2_can_you\":13,\"L_6\":51,\"can_you\":13,\"you_go\":6,\"R_question\":13,\"now\":11,\"L_5\":58,\"room_now\":1,\"livign\":1,\"to_livign\":1,\"livign_room\":1,\"open\":49,\"the\":116,\"kitchen\":9,\"F_open\":33,\"F2_open_the\":19,\"L_3\":36,\"open_the\":28,\"the_kitchen\":9,\"R_command\":77,\"you_open\":7,\"kitchen_now\":1,\"ktichen\":1,\"the_ktichen\":1,\"take\":18,\"me\":42,\"history\":7,\"F_take\":11,\"F2_take_me\":11,\"take_me\":18,\"me_to\":22,\"to_history\":4,\"you_take\":4,\"please\":21,\"history_please\":1,\"tkae\":3,\"F_tkae\":3,\"F2_tkae_me\":3,\"tkae_me\":3,\"R_search\":30,\"switch\":13,\"guest\":6,\"view\":32,\"F_switch\":9,\"F2_switch_to\":9,\"switch_to\":13,\"to_guest\":3,\"guest_room\":6,\"room_view\":7,\"pls\":16,\"F_pls\":16,\"F2_pls_switch\":2,\"pls_switch\":2,\"view_please\":2,\"gest\":1,\"to_gest\":1,\"gest_room\":1,\"settings\":14,\"F2_open_settings\":2,\"L_2\":8,\"open_settings\":3,\"F2_pls_open\":4,\"pls_open\":4,\"settings_please\":1,\"oen\":2,\"F_oen\":2,\"F2_oen_settings\":1,\"oen_settings\":1,\"energy\":10,\"to_energy\":3,\"could\":11,\"F_could\":11,\"F2_could_you\":11,\"could_you\":11,\"energy_now\":1,\"eenrgy\":1,\"to_eenrgy\":1,\"show\":17,\"bedroom\":6,\"page\":44,\"F_show\":12,\"F2_show_me\":7,\"show_me\":10,\"me_the\":11,\"the_bedroom\":3,\"bedroom_page\":3,\"R_show\":13,\"F_please\":9,\"F2_please_show\":1,\"please_show\":1,\"shwo\":1,\"F_shwo\":1,\"F2_shwo_me\":1,\"shwo_me\":1,\"navigate\":11,\"dining\":5,\"F_navigate\":7,\"F2_navigate_to\":7,\"navigate_to\":11,\"to_dining\":5,\"F2_please_navigate\":2,\"please_navigate\":2,\"for\":7,\"dining_for\":1,\"for_me\":7,\"diniing\":2,\"to_diniing\":2,\"jump\":10,\"stairs\":7,\"F_jump\":7,\"F2_jump_to\":7,\"jump_to\":10,\"to_stairs\":3,\"F2_pls_jump\":1,\"pls_jump\":1,\"stairs_please\":2,\"satirs\":1,\"to_satirs\":1,\"vacuum\":7,\"dashboard\":19,\"the_vacuum\":7,\"vacuum_dashboard\":3,\"dashboard_please\":1,\"dashbooard\":2,\"vacuum_dashbooard\":1,\"alex\":9,\"to_alex\":5,\"allex\":1,\"to_allex\":1,\"logbook\":6,\"to_the\":62,\"the_logbook\":6,\"logbook_for\":1,\"tae\":1,\"F_tae\":1,\"F2_tae_me\":1,\"tae_me\":1,\"F2_open_bedroom\":1,\"open_bedroom\":2,\"oepn\":3,\"F_oepn\":3,\"F2_oepn_bedroom\":1,\"oepn_bedroom\":1,\"outdoor\":3,\"to_outdoor\":3,\"F2_please_go\":1,\"please_go\":1,\"outdoor_please\":1,\"outodor\":1,\"to_outodor\":1,\"home\":12,\"me_home\":3,\"back\":4,\"F2_go_back\":3,\"go_back\":4,\"back_to\":4,\"the_home\":6,\"home_view\":5,\"hey\":7,\"F_hey\":7,\"F2_hey_go\":2,\"hey_go\":2,\"view_now\":1,\"hoome\":1,\"the_hoome\":1,\"hoome_view\":1,\"map\":3,\"the_map\":3,\"oppen\":1,\"F_oppen\":1,\"F2_oppen_the\":1,\"oppen_the\":1,\"F2_show_the\":5,\"show_the\":7,\"the_energy\":7,\"energy_dashboard\":4,\"you_show\":3,\"dashboard_now\":1,\"shw\":1,\"F_shw\":1,\"F2_shw_the\":1,\"shw_the\":1,\"media\":2,\"browser\":3,\"the_media\":2,\"media_browser\":2,\"F2_pls_go\":5,\"pls_go\":5,\"medai\":1,\"the_medai\":1,\"medai_browser\":1,\"developer\":3,\"tools\":3,\"F2_open_developer\":1,\"open_developer\":2,\"developer_tools\":3,\"F2_hey_open\":4,\"hey_open\":4,\"F2_oepn_developer\":1,\"oepn_developer\":1,\"security\":3,\"to_security\":3,\"F2_pls_take\":2,\"pls_take\":2,\"takke\":1,\"F_takke\":1,\"F2_takke_me\":1,\"takke_me\":1,\"climate\":3,\"F2_open_climate\":2,\"open_climate\":3,\"climate_page\":3,\"page_now\":5,\"climae\":1,\"F2_open_climae\":1,\"open_climae\":1,\"climae_page\":1,\"garage\":7,\"the_garage\":7,\"garage_view\":3,\"F2_pls_navigate\":1,\"pls_navigate\":1,\"navvigate\":1,\"F_navvigate\":1,\"F2_navvigate_to\":1,\"navvigate_to\":1,\"alex_dashboard\":3,\"you_switch\":1,\"swtch\":1,\"F_swtch\":1,\"F2_swtch_to\":1,\"swtch_to\":1,\"lights\":8,\"F2_open_lights\":5,\"open_lights\":7,\"lights_page\":3,\"page_please\":3,\"pagge\":1,\"lights_pagge\":1,\"maintenance\":3,\"to_maintenance\":3,\"maintenance_now\":1,\"maintnance\":1,\"to_maintnance\":1,\"head\":5,\"F_head\":3,\"F2_head_to\":3,\"head_to\":5,\"kitchen_view\":2,\"F2_please_head\":1,\"please_head\":1,\"viwe\":3,\"kitchen_viwe\":1,\"bring\":3,\"up\":4,\"F_bring\":2,\"F2_bring_up\":2,\"bring_up\":3,\"up_the\":4,\"the_settings\":7,\"F2_please_bring\":1,\"please_bring\":1,\"settings_for\":1,\"brng\":1,\"F_brng\":1,\"F2_brng_up\":1,\"brng_up\":1,\"the_stairs\":4,\"tke\":1,\"F_tke\":1,\"F2_tke_me\":1,\"tke_me\":1,\"dining_room\":2,\"diniing_room\":1,\"the_guest\":3,\"F2_oen_the\":1,\"oen_the\":1,\"F2_go_home\":2,\"go_home\":3,\"home_please\":1,\"hoem\":1,\"F2_go_hoem\":1,\"go_hoem\":1,\"test\":3,\"the_test\":3,\"test_dashboard\":3,\"opne\":1,\"F_opne\":1,\"F2_opne_the\":1,\"opne_the\":1,\"the_history\":3,\"history_page\":3,\"historry\":1,\"the_historry\":1,\"historry_page\":1,\"vacuum_view\":3,\"F2_please_switch\":1,\"please_switch\":1,\"vcauum\":1,\"the_vcauum\":1,\"vcauum_view\":1,\"automations\":2,\"F2_open_automations\":1,\"open_automations\":2,\"automatios\":1,\"F2_open_automatios\":1,\"open_automatios\":1,\"scripts\":2,\"to_scripts\":2,\"sccripts\":1,\"to_sccripts\":1,\"logboko\":1,\"the_logboko\":1,\"to_settings\":3,\"you_navigate\":1,\"navigatte\":1,\"F_navigatte\":1,\"F2_navigatte_to\":1,\"navigatte_to\":1,\"controls\":3,\"the_controls\":3,\"controls_page\":3,\"contrls\":1,\"the_contrls\":1,\"contrls_page\":1,\"kitchen_page\":3,\"F2_pls_show\":1,\"pls_show\":1,\"page_for\":2,\"kiitchen\":1,\"the_kiitchen\":1,\"kiitchen_page\":1,\"the_living\":4,\"room_page\":3,\"rooom\":1,\"living_rooom\":1,\"rooom_page\":1,\"settings_page\":3,\"setings\":1,\"the_setings\":1,\"setings_page\":1,\"garage_page\":4,\"F2_please_take\":1,\"please_take\":1,\"the_alex\":4,\"alex_view\":3,\"view_for\":1,\"vew\":1,\"alex_vew\":1,\"energy_page\":3,\"you_jump\":1,\"ennergy\":1,\"the_ennergy\":1,\"ennergy_page\":1,\"lights_dashboard\":4,\"F2_please_open\":1,\"please_open\":1,\"dashboard_for\":1,\"F2_oepn_lights\":1,\"oepn_lights\":1,\"viw\":1,\"home_viw\":1,\"basement\":3,\"the_basement\":3,\"basement_view\":2,\"basement_viwe\":1,\"nursery\":4,\"the_nursery\":4,\"nursery_page\":3,\"pge\":1,\"nursery_pge\":1,\"office\":3,\"the_office\":3,\"taek\":1,\"F_taek\":1,\"F2_taek_me\":1,\"taek_me\":1,\"kids\":3,\"the_kids\":3,\"kids_room\":3,\"bathroom\":3,\"the_bathroom\":3,\"bathroom_dashboard\":2,\"bathroom_dashbooard\":1,\"patio\":3,\"the_patio\":3,\"patio_view\":2,\"patio_viwe\":1,\"laundry\":3,\"the_laundry\":3,\"laundry_page\":3,\"you_head\":1,\"hed\":1,\"F_hed\":1,\"F2_hed_to\":1,\"hed_to\":1,\"hallway\":3,\"the_hallway\":3,\"hallway_view\":3,\"F2_hey_jump\":1,\"hey_jump\":1,\"jummp\":1,\"F_jummp\":1,\"F2_jummp_to\":1,\"jummp_to\":1},\"command\":{\"30\":4,\"40\":4,\"68\":3,\"70\":4,\"71\":4,\"turn\":46,\"off\":27,\"the\":184,\"lamp\":15,\"F_turn\":28,\"F2_turn_off\":11,\"L_4\":58,\"turn_off\":19,\"off_the\":16,\"the_lamp\":5,\"R_command\":145,\"please\":23,\"F_please\":14,\"F2_please_turn\":7,\"L_5\":53,\"please_turn\":8,\"laamp\":1,\"the_laamp\":1,\"on\":23,\"kitchen\":5,\"light\":10,\"F2_turn_on\":9,\"turn_on\":15,\"on_the\":20,\"the_kitchen\":5,\"kitchen_light\":4,\"L_6\":47,\"lihgt\":1,\"kitchen_lihgt\":1,\"unlock\":7,\"front\":9,\"door\":27,\"F_unlock\":4,\"F2_unlock_the\":4,\"unlock_the\":7,\"the_front\":9,\"front_door\":9,\"could\":12,\"you\":25,\"F_could\":12,\"F2_could_you\":12,\"could_you\":12,\"you_unlock\":1,\"ulnock\":1,\"F_ulnock\":1,\"F2_ulnock_the\":1,\"ulnock_the\":1,\"R_search\":35,\"lock\":13,\"F_lock\":9,\"F2_lock_the\":4,\"L_3\":36,\"lock_the\":6,\"the_door\":4,\"pls\":13,\"F_pls\":13,\"F2_pls_lock\":2,\"pls_lock\":2,\"for\":10,\"me\":6,\"door_for\":1,\"for_me\":6,\"lok\":2,\"F_lok\":2,\"F2_lok_the\":1,\"lok_the\":1,\"open\":15,\"garage\":13,\"F_open\":11,\"F2_open_the\":11,\"open_the\":15,\"the_garage\":13,\"hey\":9,\"F_hey\":9,\"F2_hey_open\":2,\"hey_open\":2,\"now\":12,\"garage_now\":2,\"garaage\":1,\"the_garaage\":1,\"close\":11,\"blinds\":11,\"F_close\":7,\"F2_close_the\":7,\"close_the\":11,\"the_blinds\":8,\"F2_hey_close\":2,\"hey_close\":2,\"blnids\":1,\"the_blnids\":1,\"set\":19,\"thermostat\":3,\"to\":23,\"F_set\":14,\"F2_set_the\":14,\"set_the\":19,\"the_thermostat\":3,\"thermostat_to\":3,\"to_70\":4,\"F2_pls_set\":2,\"pls_set\":2,\"70_for\":1,\"thermosttat\":1,\"the_thermosttat\":1,\"thermosttat_to\":1,\"dim\":4,\"living\":7,\"room\":8,\"lights\":11,\"F_dim\":3,\"F2_dim_the\":3,\"dim_the\":4,\"the_living\":7,\"living_room\":7,\"room_lights\":4,\"lights_to\":4,\"to_40\":4,\"F2_please_dim\":1,\"please_dim\":1,\"40_now\":1,\"livnig\":1,\"the_livnig\":1,\"livnig_room\":1,\"everything\":3,\"in\":3,\"bedroom\":5,\"off_everything\":3,\"everything_in\":3,\"in_the\":3,\"the_bedroom\":5,\"can\":13,\"F_can\":12,\"F2_can_you\":12,\"can_you\":13,\"you_turn\":7,\"R_question\":12,\"bedrom\":1,\"the_bedrom\":1,\"start\":7,\"vacuum\":13,\"F_start\":4,\"F2_start_the\":4,\"start_the\":7,\"the_vacuum\":10,\"you_start\":2,\"vacuum_now\":1,\"sart\":2,\"F_sart\":2,\"F2_sart_the\":2,\"sart_the\":2,\"stop\":4,\"fan\":13,\"F_stop\":2,\"F2_stop_the\":2,\"stop_the\":4,\"the_fan\":9,\"F2_hey_stop\":1,\"hey_stop\":1,\"stpo\":2,\"F_stpo\":2,\"F2_stpo_the\":2,\"stpo_the\":2,\"arm\":3,\"alarm\":8,\"F_arm\":2,\"F2_arm_the\":2,\"arm_the\":3,\"the_alarm\":8,\"you_arm\":1,\"aalrm\":1,\"the_aalrm\":1,\"switch\":9,\"tv\":9,\"F_switch\":6,\"F2_switch_off\":1,\"switch_off\":2,\"the_tv\":9,\"you_switch\":1,\"swiitch\":1,\"F_swiitch\":1,\"F2_swiitch_off\":1,\"swiitch_off\":1,\"play\":2,\"some\":3,\"music\":7,\"F_play\":1,\"F2_play_some\":1,\"play_some\":2,\"some_music\":3,\"F2_pls_play\":1,\"pls_play\":1,\"plya\":1,\"F_plya\":1,\"F2_plya_some\":1,\"plya_some\":1,\"pause\":5,\"F_pause\":3,\"F2_pause_the\":3,\"pause_the\":5,\"you_pause\":1,\"paue\":1,\"F_paue\":1,\"F2_paue_the\":1,\"paue_the\":1,\"volume\":7,\"up\":16,\"F2_turn_the\":6,\"turn_the\":9,\"the_volume\":7,\"volume_up\":4,\"up_now\":2,\"tun\":2,\"F_tun\":2,\"F2_tun_the\":1,\"tun_the\":1,\"degrees\":2,\"bedroom_to\":3,\"to_68\":3,\"68_degrees\":2,\"you_set\":2,\"degreees\":1,\"68_degreees\":1,\"garage_door\":2,\"dor\":1,\"garage_dor\":1,\"house\":4,\"F2_lock_up\":5,\"lock_up\":7,\"up_the\":4,\"the_house\":4,\"F2_please_lock\":1,\"please_lock\":1,\"house_now\":1,\"F2_lok_up\":1,\"lok_up\":1,\"porch\":4,\"the_porch\":4,\"porch_light\":3,\"light_please\":1,\"lgiht\":1,\"porch_lgiht\":1,\"disarm\":4,\"F_disarm\":3,\"F2_disarm_the\":3,\"disarm_the\":4,\"F2_pls_disarm\":1,\"pls_disarm\":1,\"alarm_now\":1,\"alamr\":1,\"the_alamr\":1,\"room_blinds\":3,\"F2_please_open\":2,\"please_open\":2,\"blinds_please\":2,\"bllinds\":1,\"room_bllinds\":1,\"all\":4,\"off_all\":4,\"all_lights\":4,\"lights_now\":1,\"F2_tun_off\":1,\"tun_off\":1,\"make\":3,\"brighter\":2,\"F_make\":2,\"F2_make_the\":2,\"make_the\":3,\"lamp_brighter\":2,\"R_show\":2,\"you_make\":1,\"brightter\":1,\"lamp_brightter\":1,\"sofa\":3,\"percent\":4,\"the_sofa\":3,\"sofa_lamp\":3,\"lamp_to\":4,\"to_30\":4,\"30_percent\":4,\"F2_please_set\":1,\"please_set\":1,\"percent_for\":1,\"soffa\":1,\"the_soffa\":1,\"soffa_lamp\":1,\"dishwasher\":3,\"the_dishwasher\":3,\"F2_pls_start\":1,\"pls_start\":1,\"satrt\":1,\"F_satrt\":1,\"F2_satrt_the\":1,\"satrt_the\":1,\"you_stop\":1,\"fan_on\":3,\"tunr\":2,\"F_tunr\":1,\"F2_tunr_the\":1,\"tunr_the\":1,\"shut\":4,\"F_shut\":3,\"F2_shut_the\":3,\"shut_the\":4,\"you_shut\":1,\"garage_please\":1,\"garge\":1,\"the_garge\":1,\"heater\":4,\"F2_switch_on\":2,\"switch_on\":3,\"the_heater\":4,\"F2_please_switch\":1,\"please_switch\":1,\"heater_for\":1,\"swtch\":1,\"F_swtch\":1,\"F2_swtch_on\":1,\"swtch_on\":1,\"you_please\":1,\"kithcen\":1,\"the_kithcen\":1,\"kithcen_light\":1,\"F2_please_can\":1,\"please_can\":1,\"you_tunr\":1,\"tunr_on\":1,\"shelf\":2,\"the_shelf\":2,\"shelf_lamp\":2,\"F2_pls_turn\":2,\"pls_turn\":2,\"self\":1,\"the_self\":1,\"self_lamp\":1,\"activate\":2,\"movie\":3,\"mode\":3,\"F_activate\":1,\"F2_activate_movie\":1,\"activate_movie\":2,\"movie_mode\":3,\"you_activate\":1,\"acttivate\":1,\"F_acttivate\":1,\"F2_acttivate_movie\":1,\"acttivate_movie\":1,\"run\":3,\"night\":5,\"scene\":3,\"F_run\":2,\"F2_run_the\":2,\"run_the\":3,\"the_night\":5,\"night_scene\":2,\"F2_pls_run\":1,\"pls_run\":1,\"nihgt\":1,\"the_nihgt\":1,\"nihgt_scene\":1,\"send\":2,\"home\":3,\"F_send\":1,\"F2_send_the\":1,\"send_the\":2,\"vacuum_home\":3,\"you_send\":1,\"seend\":1,\"F_seend\":1,\"F2_seend_the\":1,\"seend_the\":1,\"mute\":2,\"F_mute\":1,\"F2_mute_the\":1,\"mute_the\":2,\"you_mute\":1,\"mue\":1,\"F_mue\":1,\"F2_mue_the\":1,\"mue_the\":1,\"backyard\":2,\"the_backyard\":2,\"backyard_lamp\":2,\"backyad\":1,\"the_backyad\":1,\"backyad_lamp\":1,\"raise\":3,\"F_raise\":2,\"F2_raise_the\":2,\"raise_the\":3,\"you_raise\":1,\"raiise\":1,\"F_raiise\":1,\"F2_raiise_the\":1,\"raiise_the\":1,\"away\":4,\"alarm_to\":3,\"to_away\":4,\"away_now\":1,\"aarm\":1,\"the_aarm\":1,\"aarm_to\":1,\"door_now\":1,\"frnt\":1,\"the_frnt\":1,\"frnt_door\":1,\"blinsd\":1,\"the_blinsd\":1,\"back\":7,\"the_back\":7,\"back_door\":7,\"F2_hey_unlock\":2,\"hey_unlock\":2,\"ulock\":1,\"F_ulock\":1,\"F2_ulock_the\":1,\"ulock_the\":1,\"F2_hey_lock\":1,\"hey_lock\":1,\"door_please\":2,\"lck\":1,\"F_lck\":1,\"F2_lck_the\":1,\"lck_the\":1,\"unlcok\":1,\"F_unlcok\":1,\"F2_unlcok_the\":1,\"unlcok_the\":1,\"up_for\":4,\"for_the\":4,\"night_please\":1,\"nigt\":1,\"the_nigt\":1,\"F2_pls_close\":1,\"pls_close\":1,\"cllose\":1,\"F_cllose\":1,\"F2_cllose_the\":1,\"cllose_the\":1,\"F2_switch_the\":3,\"switch_the\":4,\"the_lights\":3,\"lights_off\":3,\"F2_pls_switch\":1,\"pls_switch\":1,\"off_please\":1,\"ligghts\":1,\"the_ligghts\":1,\"ligghts_off\":1,\"basement\":3,\"the_basement\":3,\"basement_light\":2,\"lighht\":1,\"basement_lighht\":1,\"patio\":4,\"the_patio\":4,\"patio_door\":4,\"you_close\":1,\"closse\":1,\"F_closse\":1,\"F2_closse_the\":1,\"closse_the\":1,\"office\":6,\"the_office\":6,\"office_fan\":3,\"F2_hey_turn\":1,\"hey_turn\":1,\"fan_for\":1,\"ofifce\":1,\"the_ofifce\":1,\"ofifce_fan\":1,\"robot\":3,\"the_robot\":3,\"robot_vacuum\":3,\"office_to\":3,\"to_71\":4,\"71_now\":1,\"offiec\":1,\"the_offiec\":1,\"offiec_to\":1,\"down\":2,\"F2_turn_down\":1,\"turn_down\":2,\"down_the\":2,\"dowwn\":1,\"F2_turn_dowwn\":1,\"turn_dowwn\":1,\"dowwn_the\":1,\"heat\":3,\"the_heat\":3,\"heat_up\":3,\"heeat\":1,\"the_heeat\":1,\"heeat_up\":1,\"the_music\":4,\"F2_pls_pause\":1,\"pls_pause\":1,\"music_for\":1,\"pasue\":1,\"F_pasue\":1,\"F2_pasue_the\":1,\"pasue_the\":1},\"question\":{\"which\":23,\"lights\":20,\"are\":62,\"on\":27,\"F_which\":15,\"F2_which_lights\":4,\"L_4\":32,\"which_lights\":7,\"lights_are\":13,\"are_on\":9,\"R_question\":130,\"please\":32,\"F_please\":20,\"F2_please_which\":3,\"L_5\":64,\"please_which\":3,\"R_command\":40,\"wich\":2,\"F_wich\":2,\"F2_wich_lights\":2,\"wich_lights\":2,\"R_search\":19,\"what\":59,\"time\":6,\"is\":99,\"it\":9,\"F_what\":41,\"F2_what_time\":4,\"what_time\":6,\"time_is\":2,\"is_it\":9,\"can\":10,\"you\":24,\"F_can\":10,\"F2_can_you\":10,\"L_6\":97,\"can_you\":10,\"you_what\":8,\"tme\":1,\"F2_what_tme\":1,\"what_tme\":1,\"tme_is\":1,\"how\":41,\"many\":29,\"F_how\":30,\"F2_how_many\":21,\"how_many\":29,\"many_lights\":5,\"could\":14,\"F_could\":14,\"F2_could_you\":14,\"could_you\":14,\"you_how\":4,\"manny\":1,\"F2_how_manny\":1,\"how_manny\":1,\"manny_lights\":1,\"who\":12,\"home\":12,\"F_who\":8,\"F2_who_is\":8,\"L_3\":4,\"who_is\":12,\"is_home\":2,\"you_who\":3,\"hme\":1,\"is_hme\":1,\"anyone\":7,\"F_is\":8,\"F2_is_anyone\":5,\"is_anyone\":7,\"anyone_home\":3,\"R_status\":8,\"hey\":6,\"F_hey\":6,\"F2_hey_is\":2,\"hey_is\":2,\"now\":14,\"home_now\":2,\"anyne\":1,\"F2_is_anyne\":1,\"is_anyne\":1,\"anyne_home\":1,\"the\":116,\"temperature\":11,\"in\":20,\"kitchen\":7,\"F2_what_is\":36,\"what_is\":52,\"is_the\":63,\"the_temperature\":3,\"temperature_in\":3,\"in_the\":20,\"the_kitchen\":7,\"F2_please_what\":8,\"please_what\":8,\"kitchne\":2,\"the_kitchne\":2,\"when\":11,\"did\":19,\"garage\":10,\"open\":17,\"F_when\":7,\"F2_when_did\":6,\"when_did\":9,\"did_the\":15,\"the_garage\":10,\"garage_open\":3,\"you_when\":3,\"whhen\":1,\"F_whhen\":1,\"F2_whhen_did\":1,\"whhen_did\":1,\"windows\":8,\"closed\":3,\"F_are\":5,\"F2_are_the\":2,\"are_the\":3,\"the_windows\":2,\"windows_closed\":2,\"F2_please_are\":1,\"please_are\":1,\"windowws\":2,\"the_windowws\":1,\"windowws_closed\":1,\"weather\":7,\"tomorrow\":2,\"the_weather\":7,\"weather_tomorrow\":2,\"tomoorrow\":1,\"weather_tomoorrow\":1,\"warm\":2,\"outside\":9,\"F2_how_warm\":1,\"how_warm\":2,\"warm_is\":2,\"it_outside\":3,\"waarm\":1,\"F2_how_waarm\":1,\"how_waarm\":1,\"waarm_is\":1,\"doors\":9,\"F2_which_doors\":4,\"which_doors\":6,\"doors_are\":9,\"are_open\":8,\"you_which\":3,\"for\":9,\"me\":12,\"open_for\":2,\"for_me\":9,\"whhich\":1,\"F_whhich\":1,\"F2_whhich_doors\":1,\"whhich_doors\":1,\"humidity\":3,\"the_humidity\":3,\"humidity_now\":1,\"humiidty\":1,\"the_humiidty\":1,\"people\":7,\"many_people\":7,\"people_are\":7,\"are_home\":3,\"pls\":6,\"F_pls\":6,\"F2_pls_how\":4,\"pls_how\":4,\"homme\":1,\"are_homme\":1,\"battery\":4,\"level\":4,\"of\":4,\"phone\":4,\"the_battery\":4,\"battery_level\":4,\"level_of\":4,\"of_the\":4,\"the_phone\":4,\"phone_please\":1,\"wat\":2,\"F_wat\":2,\"F2_wat_is\":2,\"wat_is\":2,\"front\":3,\"door\":4,\"unlock\":4,\"F_did\":3,\"F2_did_the\":3,\"the_front\":3,\"front_door\":3,\"door_unlock\":4,\"you_did\":1,\"unlock_please\":1,\"frnt\":1,\"the_frnt\":1,\"frnt_door\":1,\"why\":3,\"light\":2,\"F_why\":2,\"F2_why_is\":2,\"why_is\":3,\"the_light\":2,\"light_on\":2,\"F2_please_why\":1,\"please_why\":1,\"lght\":1,\"the_lght\":1,\"lght_on\":1,\"power\":8,\"usage\":11,\"right\":5,\"the_power\":2,\"power_usage\":5,\"usage_right\":3,\"right_now\":5,\"powr\":1,\"the_powr\":1,\"powr_usage\":1,\"any\":4,\"F2_are_any\":3,\"are_any\":4,\"any_windows\":3,\"windows_open\":3,\"F2_pls_are\":1,\"pls_are\":1,\"any_windowws\":1,\"windowws_open\":1,\"long\":3,\"has\":8,\"fan\":4,\"been\":4,\"F2_how_long\":2,\"how_long\":3,\"long_has\":3,\"has_the\":8,\"the_fan\":4,\"fan_been\":4,\"been_on\":4,\"F2_please_how\":3,\"please_how\":3,\"on_please\":2,\"logn\":1,\"F2_how_logn\":1,\"how_logn\":1,\"logn_has\":1,\"playing\":3,\"tv\":4,\"is_playing\":3,\"playing_on\":3,\"on_the\":4,\"the_tv\":4,\"tv_please\":1,\"paying\":1,\"is_paying\":1,\"paying_on\":1,\"dark\":3,\"F2_is_it\":2,\"it_dark\":3,\"dark_outside\":2,\"outsdie\":1,\"dark_outsdie\":1,\"thermostat\":3,\"set\":6,\"to\":3,\"the_thermostat\":3,\"thermostat_set\":3,\"set_to\":3,\"F2_hey_what\":1,\"hey_what\":1,\"does\":3,\"sun\":3,\"F2_when_does\":1,\"when_does\":2,\"does_the\":3,\"the_sun\":3,\"sun_set\":3,\"F2_please_when\":1,\"please_when\":1,\"wen\":1,\"F_wen\":1,\"F2_wen_does\":1,\"wen_does\":1,\"devices\":6,\"unavailable\":12,\"F2_which_devices\":2,\"which_devices\":3,\"devices_are\":6,\"are_unavailable\":12,\"unavailable_please\":1,\"devies\":1,\"F2_which_devies\":1,\"which_devies\":1,\"devies_are\":1,\"cold\":4,\"bedroom\":3,\"F2_how_cold\":3,\"how_cold\":4,\"cold_is\":4,\"the_bedroom\":3,\"bedroom_now\":1,\"bedorom\":1,\"the_bedorom\":1,\"where\":2,\"vacuum\":3,\"F_where\":1,\"F2_where_is\":1,\"where_is\":2,\"the_vacuum\":3,\"F2_please_where\":1,\"please_where\":1,\"were\":4,\"F_were\":1,\"F2_were_is\":1,\"were_is\":1,\"tell\":3,\"if\":3,\"F_tell\":2,\"F2_tell_me\":2,\"tell_me\":3,\"me_if\":3,\"if_the\":3,\"garage_is\":3,\"is_open\":2,\"F2_please_tell\":1,\"please_tell\":1,\"opn\":1,\"is_opn\":1,\"do\":3,\"we\":3,\"have\":3,\"low\":3,\"batteries\":2,\"F_do\":2,\"F2_do_we\":2,\"do_we\":3,\"we_have\":3,\"have_low\":3,\"low_batteries\":2,\"F2_hey_do\":1,\"hey_do\":1,\"battreies\":1,\"low_battreies\":1,\"forecast\":2,\"the_forecast\":2,\"foreccast\":1,\"the_foreccast\":1,\"anyone_in\":4,\"you_is\":1,\"kitchen_please\":1,\"left\":3,\"lights_were\":3,\"were_left\":3,\"left_on\":3,\"F2_hey_which\":2,\"hey_which\":2,\"mail\":3,\"come\":4,\"F_has\":3,\"F2_has_the\":3,\"the_mail\":3,\"mail_come\":3,\"you_has\":1,\"come_now\":1,\"maiil\":1,\"the_maiil\":1,\"maiil_come\":1,\"i\":4,\"get\":4,\"time_did\":4,\"did_i\":4,\"i_get\":4,\"get_home\":3,\"home_please\":1,\"hoem\":1,\"get_hoem\":1,\"like\":4,\"weather_like\":4,\"like_for\":1,\"whaat\":2,\"F_whaat\":2,\"F2_whaat_is\":2,\"whaat_is\":2,\"many_windows\":3,\"windows_are\":3,\"open_please\":1,\"winodws\":1,\"many_winodws\":1,\"winodws_are\":1,\"unlocked\":5,\"are_unlocked\":5,\"unlockde\":1,\"are_unlockde\":1,\"is_in\":9,\"F2_please_who\":1,\"please_who\":1,\"kitchhen\":1,\"the_kitchhen\":1,\"total\":4,\"today\":4,\"the_total\":4,\"total_power\":3,\"usage_today\":4,\"today_for\":1,\"pwer\":1,\"total_pwer\":1,\"pwer_usage\":1,\"many_devices\":3,\"unavailable_for\":2,\"deevices\":1,\"many_deevices\":1,\"deevices_are\":1,\"off\":8,\"are_off\":8,\"off_now\":1,\"wihch\":1,\"F_wihch\":1,\"F2_wihch_lights\":1,\"wihch_lights\":1,\"many_doors\":2,\"dors\":1,\"many_dors\":1,\"dors_are\":1,\"living\":3,\"room\":2,\"the_living\":3,\"living_room\":2,\"rooom\":1,\"living_rooom\":1,\"the_outside\":4,\"outside_temperature\":3,\"temperature_for\":1,\"tempeerature\":1,\"outside_tempeerature\":1,\"turn\":3,\"the_lights\":4,\"lights_turn\":3,\"turn_on\":3,\"tuurn\":1,\"lights_tuurn\":1,\"tuurn_on\":1,\"energy\":4,\"this\":4,\"week\":4,\"the_energy\":4,\"energy_usage\":4,\"usage_this\":4,\"this_week\":4,\"week_for\":1,\"cars\":3,\"driveway\":4,\"many_cars\":3,\"cars_are\":3,\"are_in\":4,\"the_driveway\":4,\"driveway_now\":1,\"caars\":1,\"many_caars\":1,\"caars_are\":1,\"sensors\":3,\"F2_which_sensors\":2,\"which_sensors\":3,\"sensors_are\":3,\"senssors\":1,\"F2_which_senssors\":1,\"which_senssors\":1,\"senssors_are\":1,\"wifi\":4,\"name\":4,\"the_wifi\":4,\"wifi_name\":4,\"name_please\":1,\"waht\":1,\"F_waht\":1,\"F2_waht_is\":1,\"waht_is\":1,\"pool\":3,\"the_pool\":3,\"pool_temperature\":2,\"F2_pls_what\":1,\"pls_what\":1,\"tempearture\":1,\"pool_tempearture\":1,\"off_for\":1,\"lihts\":1,\"many_lihts\":1,\"lihts_are\":1,\"office\":2,\"the_office\":2,\"offfice\":1,\"the_offfice\":1,\"garage_temperature\":3,\"temperature_please\":1,\"tempeature\":1,\"garage_tempeature\":1,\"doorbell\":4,\"ring\":4,\"the_doorbell\":4,\"doorbell_ring\":4,\"ring_now\":1,\"whne\":1,\"F_whne\":1,\"F2_whne_did\":1,\"whne_did\":1,\"fans\":3,\"F2_which_fans\":1,\"which_fans\":2,\"fans_are\":3,\"whcih\":1,\"F_whcih\":1,\"F2_whcih_fans\":1,\"whcih_fans\":1,\"grid\":3,\"the_grid\":3,\"grid_power\":3,\"power_right\":2,\"rigght\":1,\"power_rigght\":1,\"rigght_now\":1,\"away\":4,\"are_away\":4,\"away_please\":1,\"peolpe\":1,\"many_peolpe\":1,\"peolpe_are\":1},\"status\":{\"front\":31,\"door\":61,\"status\":55,\"F_front\":5,\"F2_front_door\":4,\"L_3\":8,\"front_door\":28,\"door_status\":9,\"R_status\":136,\"please\":25,\"F_please\":12,\"F2_please_front\":1,\"L_4\":32,\"please_front\":1,\"dor\":3,\"F2_front_dor\":1,\"front_dor\":1,\"dor_status\":1,\"what\":21,\"is\":146,\"the\":174,\"F_what\":14,\"F2_what_is\":12,\"L_6\":83,\"what_is\":18,\"is_the\":146,\"the_front\":24,\"can\":12,\"you\":26,\"F_can\":12,\"F2_can_you\":12,\"can_you\":12,\"you_what\":5,\"whaat\":1,\"F_whaat\":1,\"F2_whaat_is\":1,\"whaat_is\":1,\"whats\":3,\"of\":38,\"garage\":26,\"F_whats\":2,\"F2_whats_the\":2,\"whats_the\":3,\"the_status\":16,\"status_of\":31,\"of_the\":38,\"the_garage\":24,\"F2_please_whats\":1,\"please_whats\":1,\"now\":12,\"garage_now\":1,\"whaats\":1,\"F_whaats\":1,\"F2_whaats_the\":1,\"whaats_the\":1,\"locked\":16,\"F_is\":84,\"F2_is_the\":84,\"L_5\":66,\"door_locked\":13,\"you_is\":12,\"R_question\":31,\"locked_please\":2,\"locekd\":1,\"door_locekd\":1,\"open\":16,\"garage_open\":3,\"open_now\":3,\"oepn\":1,\"garage_oepn\":1,\"lamp\":16,\"on\":32,\"the_lamp\":6,\"lamp_on\":6,\"pls\":9,\"F_pls\":9,\"F2_pls_is\":8,\"pls_is\":8,\"R_command\":22,\"on_now\":3,\"lmp\":1,\"the_lmp\":1,\"lmp_on\":1,\"alarm\":11,\"armed\":4,\"the_alarm\":7,\"alarm_armed\":3,\"F2_please_is\":8,\"please_is\":8,\"armed_please\":1,\"aarm\":1,\"the_aarm\":1,\"aarm_armed\":1,\"dishwasher\":4,\"running\":10,\"the_dishwasher\":4,\"dishwasher_running\":3,\"running_please\":2,\"runnig\":1,\"dishwasher_runnig\":1,\"vacuum\":8,\"charging\":4,\"the_vacuum\":5,\"vacuum_charging\":3,\"could\":14,\"F_could\":14,\"F2_could_you\":14,\"could_you\":14,\"charging_now\":1,\"vacumu\":1,\"the_vacumu\":1,\"vacumu_charging\":1,\"F_garage\":1,\"F2_garage_status\":1,\"L_2\":10,\"garage_status\":2,\"hey\":9,\"F_hey\":9,\"F2_hey_garage\":1,\"hey_garage\":1,\"garge\":1,\"F_garge\":1,\"F2_garge_status\":1,\"garge_status\":1,\"F_alarm\":3,\"F2_alarm_status\":2,\"alarm_status\":3,\"you_alarm\":1,\"status_please\":3,\"stauts\":1,\"F2_alarm_stauts\":1,\"alarm_stauts\":1,\"R_search\":10,\"thermostat\":19,\"F_status\":10,\"F2_status_of\":10,\"the_thermostat\":15,\"F2_hey_status\":3,\"hey_status\":3,\"thermostat_please\":2,\"sttaus\":2,\"F_sttaus\":1,\"F2_sttaus_of\":1,\"sttaus_of\":1,\"how\":6,\"F_how\":4,\"F2_how_is\":4,\"how_is\":6,\"you_how\":2,\"dooor\":5,\"front_dooor\":2,\"back\":7,\"closed\":13,\"the_back\":7,\"back_door\":6,\"door_closed\":10,\"back_dooor\":1,\"dooor_closed\":2,\"kitchen\":6,\"window\":7,\"the_kitchen\":6,\"kitchen_window\":3,\"window_open\":7,\"F2_hey_is\":4,\"hey_is\":4,\"kithen\":1,\"the_kithen\":1,\"kithen_window\":1,\"state\":10,\"in\":4,\"F2_what_state\":2,\"what_state\":3,\"state_is\":4,\"garage_in\":4,\"in_now\":1,\"whhat\":2,\"F_whhat\":2,\"F2_whhat_state\":1,\"whhat_state\":1,\"porch\":5,\"light\":11,\"the_porch\":5,\"porch_light\":5,\"light_on\":7,\"prch\":1,\"the_prch\":1,\"prch_light\":1,\"tv\":3,\"the_tv\":3,\"tv_on\":3,\"for\":7,\"me\":10,\"on_for\":2,\"for_me\":7,\"fan\":8,\"the_fan\":4,\"fan_running\":3,\"running_now\":1,\"runnnig\":1,\"fan_runnnig\":1,\"vaucum\":1,\"the_vaucum\":1,\"check\":3,\"F_check\":2,\"F2_check_the\":2,\"check_the\":3,\"F2_please_check\":1,\"please_check\":1,\"chcek\":1,\"F_chcek\":1,\"F2_chcek_the\":1,\"chcek_the\":1,\"door_state\":3,\"you_front\":1,\"state_for\":1,\"staet\":1,\"door_staet\":1,\"the_door\":3,\"lockde\":1,\"door_lockde\":1,\"basement\":6,\"the_basement\":6,\"basement_door\":5,\"lcked\":1,\"door_lcked\":1,\"lock\":5,\"the_lock\":3,\"lock_locked\":2,\"loked\":1,\"lock_loked\":1,\"washing\":4,\"machine\":4,\"done\":3,\"the_washing\":4,\"washing_machine\":4,\"machine_done\":3,\"done_for\":1,\"dnoe\":1,\"machine_dnoe\":1,\"F_thermostat\":3,\"F2_thermostat_status\":2,\"thermostat_status\":3,\"you_thermostat\":1,\"status_for\":1,\"F2_thermostat_sttaus\":1,\"thermostat_sttaus\":1,\"F2_hey_what\":1,\"hey_what\":1,\"alarm_for\":1,\"staatus\":1,\"the_staatus\":1,\"staatus_of\":1,\"living\":2,\"room\":3,\"the_living\":2,\"living_room\":2,\"room_lamp\":3,\"you_status\":2,\"liviing\":1,\"the_liviing\":1,\"liviing_room\":1,\"bedroom\":3,\"the_bedroom\":3,\"bedroom_fan\":3,\"fan_on\":4,\"on_please\":1,\"bdroom\":1,\"the_bdroom\":1,\"bdroom_fan\":1,\"garage_door\":10,\"closed_now\":1,\"garage_dor\":2,\"dor_closed\":1,\"door_open\":5,\"dooor_open\":1,\"F_lamp\":3,\"F2_lamp_status\":2,\"lamp_status\":3,\"you_lamp\":1,\"stats\":2,\"F2_lamp_stats\":1,\"lamp_stats\":1,\"tell\":4,\"F_tell\":3,\"F2_tell_me\":3,\"tell_me\":4,\"me_the\":4,\"you_tell\":1,\"door_for\":1,\"frot\":1,\"the_frot\":1,\"frot_door\":1,\"the_state\":3,\"state_of\":3,\"F2_please_what\":1,\"please_what\":1,\"stte\":1,\"the_stte\":1,\"stte_of\":1,\"stove\":3,\"the_stove\":3,\"stove_on\":3,\"stoe\":1,\"the_stoe\":1,\"stoe_on\":1,\"heater\":3,\"the_heater\":3,\"heater_on\":3,\"hater\":1,\"the_hater\":1,\"hater_on\":1,\"freezer\":4,\"the_freezer\":4,\"freezer_door\":4,\"closed_please\":1,\"cosed\":1,\"door_cosed\":1,\"F_vacuum\":2,\"F2_vacuum_status\":1,\"vacuum_status\":2,\"F2_pls_vacuum\":1,\"pls_vacuum\":1,\"satus\":1,\"F2_vacuum_satus\":1,\"vacuum_satus\":1,\"locked_now\":1,\"loced\":1,\"door_loced\":1,\"kitchen_light\":2,\"liight\":1,\"kitchen_liight\":1,\"liight_on\":1,\"oppen\":1,\"door_oppen\":1,\"door_lock\":2,\"lcok\":1,\"door_lcok\":1,\"the_stats\":1,\"stats_of\":1,\"heating\":3,\"thermostat_heating\":2,\"thermotsat\":1,\"the_thermotsat\":1,\"thermotsat_heating\":1,\"set\":3,\"to\":3,\"thermostat_set\":2,\"set_to\":3,\"thermsotat\":1,\"the_thermsotat\":1,\"thermsotat_set\":1,\"sofa\":4,\"the_sofa\":4,\"sofa_lamp\":3,\"laamp\":1,\"sofa_laamp\":1,\"laamp_on\":1,\"patio\":4,\"the_patio\":4,\"patio_door\":3,\"patio_dooor\":1,\"dooor_locked\":1,\"office\":3,\"the_office\":3,\"office_light\":2,\"ligght\":1,\"office_ligght\":1,\"ligght_on\":1,\"nursery\":2,\"the_nursery\":2,\"nursery_window\":2,\"nusrery\":1,\"the_nusrery\":1,\"nusrery_window\":1,\"garrage\":1,\"the_garrage\":1,\"garrage_door\":1,\"pool\":3,\"pump\":4,\"the_pool\":3,\"pool_pump\":3,\"pump_running\":4,\"pol\":1,\"the_pol\":1,\"pol_pump\":1,\"basement_dooor\":1,\"F2_whhat_is\":1,\"whhat_is\":1,\"off\":4,\"light_off\":4,\"off_please\":1,\"porrch\":1,\"the_porrch\":1,\"porrch_light\":1},\"show\":{\"show\":98,\"me\":90,\"the\":171,\"controls\":65,\"for\":63,\"lamp\":16,\"F_show\":69,\"F2_show_me\":43,\"L_6\":114,\"show_me\":61,\"me_the\":57,\"the_controls\":2,\"controls_for\":29,\"for_the\":49,\"the_lamp\":3,\"R_show\":146,\"hey\":11,\"F_hey\":11,\"F2_hey_show\":8,\"hey_show\":8,\"cotrols\":1,\"the_cotrols\":1,\"cotrols_for\":1,\"backyard\":4,\"F_controls\":10,\"F2_controls_for\":10,\"L_5\":42,\"the_backyard\":4,\"backyard_lamp\":3,\"please\":25,\"F_please\":11,\"F2_please_controls\":1,\"please_controls\":1,\"lamp_for\":1,\"for_me\":9,\"lmap\":1,\"backyard_lmap\":1,\"presence\":2,\"detection\":3,\"toggles\":3,\"F2_show_presence\":1,\"L_4\":30,\"show_presence\":2,\"presence_detection\":2,\"detection_toggles\":3,\"could\":14,\"you\":26,\"F_could\":14,\"F2_could_you\":14,\"could_you\":14,\"you_show\":15,\"R_command\":21,\"pressence\":1,\"F2_show_pressence\":1,\"show_pressence\":1,\"pressence_detection\":1,\"dashboard\":18,\"living\":11,\"room\":12,\"F_dashboard\":6,\"F2_dashboard_for\":6,\"dashboard_for\":15,\"the_living\":7,\"living_room\":9,\"F2_please_dashboard\":1,\"please_dashboard\":1,\"now\":7,\"room_now\":1,\"rom\":2,\"living_rom\":2,\"all\":6,\"lights\":27,\"in\":13,\"house\":2,\"me_all\":3,\"all_the\":3,\"the_lights\":6,\"lights_in\":3,\"in_the\":13,\"the_house\":2,\"R_search\":15,\"housse\":1,\"the_housse\":1,\"give\":11,\"thermostat\":11,\"F_give\":8,\"F2_give_me\":8,\"give_me\":11,\"the_thermostat\":11,\"thermostat_controls\":5,\"pls\":8,\"F_pls\":8,\"F2_pls_give\":1,\"pls_give\":1,\"thermostaat\":1,\"the_thermostaat\":1,\"thermostaat_controls\":1,\"everything\":7,\"about\":3,\"kitchen\":8,\"F2_show_everything\":2,\"show_everything\":4,\"everything_about\":2,\"about_the\":3,\"the_kitchen\":8,\"everythiing\":1,\"F2_show_everythiing\":1,\"show_everythiing\":1,\"everythiing_about\":1,\"i\":18,\"want\":11,\"fan\":10,\"F_i\":13,\"F2_i_want\":7,\"i_want\":11,\"want_controls\":5,\"the_fan\":6,\"F2_please_i\":4,\"please_i\":4,\"watn\":1,\"F2_i_watn\":1,\"i_watn\":1,\"watn_controls\":1,\"sensors\":5,\"bedroom\":15,\"F2_show_the\":11,\"show_the\":15,\"the_sensors\":3,\"sensors_in\":3,\"the_bedroom\":15,\"F2_pls_show\":5,\"pls_show\":5,\"bedroom_please\":2,\"senssors\":1,\"the_senssors\":1,\"senssors_in\":1,\"build\":5,\"a\":14,\"security\":3,\"F_build\":3,\"F2_build_a\":1,\"build_a\":2,\"a_dashboard\":10,\"for_security\":3,\"you_build\":1,\"biuld\":1,\"F_biuld\":1,\"F2_biuld_a\":1,\"biuld_a\":1,\"lights_for\":2,\"lgihts\":1,\"the_lgihts\":1,\"vacuum\":7,\"the_vacuum\":7,\"can\":12,\"F_can\":12,\"F2_can_you\":12,\"can_you\":12,\"you_controls\":2,\"R_question\":12,\"vacuum_please\":1,\"coontrols\":1,\"F_coontrols\":1,\"F2_coontrols_for\":1,\"coontrols_for\":1,\"devices\":7,\"kitchen_devices\":2,\"kittchen\":1,\"the_kittchen\":1,\"kittchen_devices\":1,\"display\":12,\"garage\":15,\"F_display\":8,\"F2_display_the\":8,\"display_the\":12,\"the_garage\":15,\"garage_controls\":4,\"you_display\":2,\"controls_now\":1,\"diisplay\":1,\"F_diisplay\":1,\"F2_diisplay_the\":1,\"diisplay_the\":1,\"need\":3,\"tv\":4,\"remote\":4,\"F2_i_need\":2,\"i_need\":3,\"need_the\":3,\"the_tv\":4,\"tv_remote\":4,\"remote_now\":1,\"neeed\":1,\"F2_i_neeed\":1,\"i_neeed\":1,\"neeed_the\":1,\"put\":4,\"on\":8,\"screen\":4,\"F_put\":3,\"F2_put_the\":3,\"put_the\":4,\"bedroom_lights\":7,\"lights_on\":4,\"on_screen\":4,\"F2_please_put\":1,\"please_put\":1,\"screen_please\":1,\"beroom\":1,\"the_beroom\":1,\"beroom_lights\":1,\"what\":2,\"is\":7,\"dining\":3,\"me_what\":2,\"what_is\":2,\"is_in\":3,\"the_dining\":3,\"dining_room\":3,\"whhat\":1,\"me_whhat\":1,\"whhat_is\":1,\"of\":4,\"temperatures\":4,\"me_a\":8,\"dashboard_of\":3,\"of_the\":4,\"the_temperatures\":4,\"you_give\":1,\"temperatures_please\":1,\"dashboad\":1,\"a_dashboad\":1,\"dashboad_of\":1,\"power\":3,\"the_power\":3,\"power_sensors\":2,\"senosrs\":1,\"power_senosrs\":1,\"switches\":2,\"F2_show_all\":2,\"L_3\":8,\"show_all\":3,\"all_switches\":2,\"swtches\":1,\"all_swtches\":1,\"bring\":2,\"up\":3,\"shelf\":3,\"F_bring\":1,\"F2_bring_up\":1,\"bring_up\":2,\"up_controls\":3,\"the_shelf\":3,\"shelf_lamp\":3,\"you_bring\":1,\"bing\":1,\"F_bing\":1,\"F2_bing_up\":1,\"bing_up\":1,\"alarm\":3,\"panel\":7,\"the_alarm\":3,\"alarm_panel\":3,\"panel_please\":1,\"alrm\":1,\"the_alrm\":1,\"alrm_panel\":1,\"let\":7,\"see\":11,\"cameras\":2,\"F_let\":5,\"F2_let_me\":5,\"let_me\":7,\"me_see\":3,\"see_the\":11,\"the_cameras\":2,\"F2_please_let\":1,\"please_let\":1,\"camears\":1,\"the_camears\":1,\"doors\":3,\"and\":7,\"windows\":2,\"the_doors\":3,\"doors_and\":3,\"and_windows\":2,\"F2_please_show\":1,\"please_show\":1,\"wiindows\":1,\"and_wiindows\":1,\"make\":3,\"card\":3,\"F_make\":2,\"F2_make_a\":2,\"make_a\":3,\"a_card\":3,\"card_for\":3,\"you_make\":1,\"thhermostat\":1,\"the_thhermostat\":1,\"batteries\":2,\"the_batteries\":2,\"battries\":1,\"the_battries\":1,\"stairs\":3,\"me_controls\":2,\"the_stairs\":3,\"stairs_lamp\":3,\"F2_hey_give\":1,\"hey_give\":1,\"contrls\":1,\"me_contrls\":1,\"contrls_for\":1,\"that\":4,\"me_everything\":3,\"everything_that\":3,\"that_is\":4,\"is_on\":4,\"on_now\":1,\"everytihng\":1,\"me_everytihng\":1,\"everytihng_that\":1,\"F_lights\":2,\"F2_lights_controls\":1,\"L_2\":4,\"lights_controls\":2,\"F2_please_lights\":1,\"please_lights\":1,\"controlls\":1,\"F2_lights_controlls\":1,\"lights_controlls\":1,\"climate\":3,\"F2_show_climate\":2,\"show_climate\":3,\"climate_controls\":2,\"contrrols\":1,\"climate_contrrols\":1,\"to\":8,\"front\":4,\"door\":11,\"lock\":4,\"want_to\":6,\"to_see\":8,\"the_front\":4,\"front_door\":4,\"door_lock\":4,\"you_i\":1,\"lock_for\":1,\"wnt\":2,\"F2_i_wnt\":2,\"i_wnt\":2,\"wnt_to\":2,\"media\":3,\"players\":4,\"the_media\":3,\"media_players\":3,\"players_please\":1,\"medai\":1,\"the_medai\":1,\"medai_players\":1,\"scenes\":4,\"the_scenes\":4,\"scenes_for\":4,\"for_living\":4,\"room_please\":1,\"outdoor\":3,\"the_outdoor\":3,\"outdoor_lights\":3,\"ouutdoor\":1,\"the_ouutdoor\":1,\"ouutdoor_lights\":1,\"its\":4,\"status\":4,\"vacuum_and\":3,\"and_its\":4,\"its_status\":4,\"R_status\":4,\"status_now\":1,\"vacum\":1,\"the_vacum\":1,\"vacum_and\":1,\"control\":3,\"blinds\":4,\"me_control\":3,\"control_the\":3,\"the_blinds\":4,\"F2_pls_let\":1,\"pls_let\":1,\"blinds_for\":1,\"contorl\":1,\"me_contorl\":1,\"contorl_the\":1,\"timers\":4,\"F2_show_timers\":2,\"show_timers\":3,\"timers_for\":1,\"shwo\":1,\"F_shwo\":1,\"F2_shwo_timers\":1,\"shwo_timers\":1,\"unavailable\":3,\"F2_show_unavailable\":2,\"show_unavailable\":3,\"unavailable_devices\":3,\"devices_please\":1,\"unnavailable\":1,\"F2_show_unnavailable\":1,\"show_unnavailable\":1,\"unnavailable_devices\":1,\"sofa\":4,\"the_sofa\":4,\"sofa_lamp\":4,\"lamp_controls\":3,\"controls_please\":4,\"contols\":1,\"lamp_contols\":1,\"F_panel\":2,\"F2_panel_for\":2,\"panel_for\":3,\"you_panel\":1,\"garage_for\":1,\"pnael\":1,\"F_pnael\":1,\"F2_pnael_for\":1,\"pnael_for\":1,\"kitchen_controls\":2,\"controsl\":1,\"kitchen_controsl\":1,\"thermostat_now\":1,\"thrmostat\":1,\"the_thrmostat\":1,\"garage_door\":4,\"door_controls\":7,\"sohw\":1,\"F_sohw\":1,\"F2_sohw_me\":1,\"sohw_me\":1,\"F2_build_me\":2,\"build_me\":3,\"F2_please_build\":1,\"please_build\":1,\"buidl\":1,\"F_buidl\":1,\"F2_buidl_me\":1,\"buidl_me\":1,\"everything_in\":2,\"evreything\":1,\"F2_show_evreything\":1,\"show_evreything\":1,\"evreything_in\":1,\"lights_now\":1,\"fan_controls\":7,\"shoow\":1,\"F_shoow\":1,\"F2_shoow_me\":1,\"shoow_me\":1,\"F2_hey_display\":2,\"hey_display\":2,\"contorls\":1,\"thermostat_contorls\":1,\"office\":6,\"the_office\":6,\"office_controls\":3,\"officce\":1,\"the_officce\":1,\"officce_controls\":1,\"pool\":2,\"pump\":3,\"the_pool\":2,\"pool_pump\":2,\"F2_pls_controls\":1,\"pls_controls\":1,\"polo\":1,\"the_polo\":1,\"polo_pump\":1,\"nursery\":2,\"the_nursery\":2,\"nursery_lights\":2,\"nuresry\":1,\"the_nuresry\":1,\"nuresry_lights\":1,\"you_dashboard\":1,\"garage_please\":1,\"gaarge\":1,\"the_gaarge\":1,\"heater\":2,\"the_heater\":2,\"heatter\":1,\"the_heatter\":1,\"patio\":4,\"the_patio\":4,\"patio_door\":3,\"dooor\":1,\"patio_dooor\":1,\"dooor_controls\":1,\"basement\":3,\"the_basement\":3,\"basement_lights\":3,\"dipslay\":1,\"F_dipslay\":1,\"F2_dipslay_the\":1,\"dipslay_the\":1,\"office_fan\":3,\"ofifce\":1,\"the_ofifce\":1,\"ofifce_fan\":1},\"search\":{\"lamp\":5,\"F_lamp\":1,\"F2_lamp\":1,\"L_1\":52,\"R_search\":108,\"lapm\":1,\"F_lapm\":1,\"F2_lapm\":1,\"kitchen\":4,\"F_kitchen\":4,\"F2_kitchen\":1,\"kichen\":2,\"F_kichen\":2,\"F2_kichen\":1,\"low\":2,\"battery\":2,\"F_low\":2,\"F2_low_battery\":1,\"L_2\":52,\"low_battery\":1,\"battrey\":1,\"F2_low_battrey\":1,\"low_battrey\":1,\"doors\":2,\"open\":4,\"F_doors\":1,\"F2_doors_open\":1,\"doors_open\":1,\"dors\":1,\"F_dors\":1,\"F2_dors_open\":1,\"dors_open\":1,\"unavailable\":3,\"F_unavailable\":3,\"F2_unavailable\":1,\"unavialable\":1,\"F_unavialable\":1,\"F2_unavialable\":1,\"temperature\":1,\"F_temperature\":1,\"F2_temperature\":1,\"temperatue\":1,\"F_temperatue\":1,\"F2_temperatue\":1,\"front\":1,\"door\":20,\"F_front\":1,\"F2_front_door\":1,\"front_door\":1,\"frront\":1,\"F_frront\":1,\"F2_frront_door\":1,\"frront_door\":1,\"lights\":8,\"on\":2,\"F_lights\":1,\"F2_lights_on\":1,\"lights_on\":1,\"ligths\":1,\"F_ligths\":1,\"F2_ligths_on\":1,\"ligths_on\":1,\"living\":3,\"room\":6,\"scenes\":2,\"F_living\":3,\"F2_living_room\":3,\"L_3\":6,\"living_room\":3,\"room_scenes\":1,\"sccenes\":1,\"room_sccenes\":1,\"garage\":4,\"F_garage\":4,\"F2_garage\":1,\"grage\":1,\"F_grage\":1,\"F2_grage\":1,\"bedroom\":3,\"fan\":7,\"F_bedroom\":3,\"F2_bedroom_fan\":1,\"bedroom_fan\":1,\"bedrroom\":1,\"F_bedrroom\":1,\"F2_bedrroom_fan\":1,\"bedrroom_fan\":1,\"motion\":1,\"F_motion\":1,\"F2_motion\":1,\"mtoion\":1,\"F_mtoion\":1,\"F2_mtoion\":1,\"hall\":1,\"F_hall\":1,\"F2_hall\":1,\"hal\":1,\"F_hal\":1,\"F2_hal\":1,\"dining\":3,\"F_dining\":3,\"F2_dining_lamp\":1,\"dining_lamp\":1,\"dniing\":1,\"F_dniing\":1,\"F2_dniing_lamp\":1,\"dniing_lamp\":1,\"power\":1,\"F_power\":1,\"F2_power\":1,\"pwer\":1,\"F_pwer\":1,\"F2_pwer\":1,\"sofa\":1,\"F_sofa\":1,\"F2_sofa\":1,\"sfoa\":1,\"F_sfoa\":1,\"F2_sfoa\":1,\"guest\":2,\"F_guest\":2,\"F2_guest_room\":2,\"guest_room\":2,\"room_lights\":1,\"lihgts\":1,\"room_lihgts\":1,\"vacuum\":1,\"F_vacuum\":1,\"F2_vacuum\":1,\"vacuuum\":1,\"F_vacuuum\":1,\"F2_vacuuum\":1,\"thermostat\":1,\"F_thermostat\":1,\"F2_thermostat\":1,\"themostat\":1,\"F_themostat\":1,\"F2_themostat\":1,\"humidity\":1,\"F_humidity\":1,\"F2_humidity\":1,\"humiity\":1,\"F_humiity\":1,\"F2_humiity\":1,\"shelf\":1,\"F_shelf\":1,\"F2_shelf\":1,\"shlef\":1,\"F_shlef\":1,\"F2_shlef\":1,\"F_battery\":1,\"F2_battery\":1,\"bttery\":1,\"F_bttery\":1,\"F2_bttery\":1,\"windows\":1,\"F_windows\":1,\"F2_windows\":1,\"winodws\":1,\"F_winodws\":1,\"F2_winodws\":1,\"alarm\":1,\"F_alarm\":1,\"F2_alarm\":1,\"alrm\":1,\"F_alrm\":1,\"F2_alrm\":1,\"porch\":3,\"F_porch\":3,\"F2_porch\":1,\"porh\":1,\"F_porh\":1,\"F2_porh\":1,\"stairs\":3,\"F_stairs\":3,\"F2_stairs_lamp\":1,\"stairs_lamp\":1,\"lmap\":1,\"F2_stairs_lmap\":1,\"stairs_lmap\":1,\"tv\":1,\"F_tv\":1,\"F2_tv\":1,\"blinds\":1,\"F_blinds\":1,\"F2_blinds\":1,\"binds\":1,\"F_binds\":1,\"F2_binds\":1,\"backyard\":1,\"F_backyard\":1,\"F2_backyard\":1,\"backyrad\":1,\"F_backyrad\":1,\"F2_backyrad\":1,\"F_fan\":1,\"F2_fan\":1,\"F_scenes\":1,\"F2_scenes\":1,\"senes\":1,\"F_senes\":1,\"F2_senes\":1,\"presence\":1,\"F_presence\":1,\"F2_presence\":1,\"preesence\":1,\"F_preesence\":1,\"F2_preesence\":1,\"dishwasher\":1,\"F_dishwasher\":1,\"F2_dishwasher\":1,\"dishwasehr\":1,\"F_dishwasehr\":1,\"F2_dishwasehr\":1,\"F2_garage_door\":1,\"garage_door\":1,\"dooor\":1,\"F2_garage_dooor\":1,\"garage_dooor\":1,\"F2_kitchen_lights\":1,\"kitchen_lights\":1,\"kitcheen\":1,\"F_kitcheen\":1,\"F2_kitcheen_lights\":1,\"kitcheen_lights\":1,\"F_open\":2,\"F2_open_doors\":1,\"open_doors\":1,\"R_command\":2,\"dooors\":1,\"F2_open_dooors\":1,\"open_dooors\":1,\"sensor\":2,\"F_sensor\":1,\"F2_sensor\":1,\"senosr\":1,\"F_senosr\":1,\"F2_senosr\":1,\"F2_unavailable_lights\":1,\"unavailable_lights\":1,\"ligts\":1,\"F2_unavailable_ligts\":1,\"unavailable_ligts\":1,\"energy\":1,\"F_energy\":1,\"F2_energy\":1,\"ennergy\":1,\"F_ennergy\":1,\"F2_ennergy\":1,\"light\":4,\"F_light\":1,\"F2_light\":1,\"lihgt\":1,\"F_lihgt\":1,\"F2_lihgt\":1,\"F2_garage_lights\":1,\"garage_lights\":1,\"garge\":1,\"F_garge\":1,\"F2_garge_lights\":1,\"garge_lights\":1,\"F2_bedroom_lamp\":1,\"bedroom_lamp\":1,\"lap\":1,\"F2_bedroom_lap\":1,\"bedroom_lap\":1,\"room_fan\":2,\"liiving\":1,\"F_liiving\":1,\"F2_liiving_room\":1,\"liiving_room\":1,\"F_door\":4,\"F2_door_sensor\":1,\"door_sensor\":1,\"sensr\":1,\"F2_door_sensr\":1,\"door_sensr\":1,\"F2_porch_light\":1,\"porch_light\":1,\"liight\":1,\"F2_porch_liight\":1,\"porch_liight\":1,\"F2_kitchen_fan\":1,\"kitchen_fan\":1,\"kitchne\":1,\"F_kitchne\":1,\"F2_kitchne_fan\":1,\"kitchne_fan\":1,\"F2_stairs_light\":1,\"stairs_light\":1,\"stars\":1,\"F_stars\":1,\"F2_stars_light\":1,\"stars_light\":1,\"F2_dining_lights\":1,\"dining_lights\":1,\"lighhts\":1,\"F2_dining_lighhts\":1,\"dining_lighhts\":1,\"back\":1,\"F_back\":1,\"F2_back_door\":1,\"back_door\":1,\"bakc\":1,\"F_bakc\":1,\"F2_bakc_door\":1,\"bakc_door\":1,\"side\":2,\"F_side\":2,\"F2_side_door\":2,\"side_door\":2,\"F2_kitchen_door\":1,\"kitchen_door\":1,\"F2_kichen_door\":1,\"kichen_door\":1,\"patio\":1,\"F_patio\":1,\"F2_patio_door\":1,\"patio_door\":1,\"ptio\":1,\"F_ptio\":1,\"F2_ptio_door\":1,\"ptio_door\":1,\"entry\":2,\"F_entry\":2,\"F2_entry_door\":1,\"entry_door\":1,\"doro\":1,\"F2_entry_doro\":1,\"entry_doro\":1,\"lock\":1,\"F2_door_lock\":1,\"door_lock\":1,\"lcok\":1,\"F2_door_lcok\":1,\"door_lcok\":1,\"shed\":1,\"F_shed\":1,\"F2_shed_door\":1,\"shed_door\":1,\"sheed\":1,\"F_sheed\":1,\"F2_sheed_door\":1,\"sheed_door\":1,\"basement\":1,\"F_basement\":1,\"F2_basement_door\":1,\"basement_door\":1,\"baement\":1,\"F_baement\":1,\"F2_baement_door\":1,\"baement_door\":1}},{\"navigate\":2425,\"command\":2406,\"question\":2830,\"status\":2688,\"show\":2878,\"search\":678},[\"go\",\"to\",\"living\",\"room\",\"F_go\",\"F2_go_to\",\"L_4\",\"go_to\",\"to_living\",\"living_room\",\"R_navigate\",\"can\",\"you\",\"F_can\",\"F2_can_you\",\"L_6\",\"can_you\",\"you_go\",\"R_question\",\"now\",\"L_5\",\"room_now\",\"livign\",\"to_livign\",\"livign_room\",\"open\",\"the\",\"kitchen\",\"F_open\",\"F2_open_the\",\"L_3\",\"open_the\",\"the_kitchen\",\"R_command\",\"you_open\",\"kitchen_now\",\"ktichen\",\"the_ktichen\",\"take\",\"me\",\"history\",\"F_take\",\"F2_take_me\",\"take_me\",\"me_to\",\"to_history\",\"you_take\",\"please\",\"history_please\",\"tkae\",\"F_tkae\",\"F2_tkae_me\",\"tkae_me\",\"R_search\",\"switch\",\"guest\",\"view\",\"F_switch\",\"F2_switch_to\",\"switch_to\",\"to_guest\",\"guest_room\",\"room_view\",\"pls\",\"F_pls\",\"F2_pls_switch\",\"pls_switch\",\"view_please\",\"gest\",\"to_gest\",\"gest_room\",\"settings\",\"F2_open_settings\",\"L_2\",\"open_settings\",\"F2_pls_open\",\"pls_open\",\"settings_please\",\"oen\",\"F_oen\",\"F2_oen_settings\",\"oen_settings\",\"energy\",\"to_energy\",\"could\",\"F_could\",\"F2_could_you\",\"could_you\",\"energy_now\",\"eenrgy\",\"to_eenrgy\",\"show\",\"bedroom\",\"page\",\"F_show\",\"F2_show_me\",\"show_me\",\"me_the\",\"the_bedroom\",\"bedroom_page\",\"R_show\",\"F_please\",\"F2_please_show\",\"please_show\",\"shwo\",\"F_shwo\",\"F2_shwo_me\",\"shwo_me\",\"navigate\",\"dining\",\"F_navigate\",\"F2_navigate_to\",\"navigate_to\",\"to_dining\",\"F2_please_navigate\",\"please_navigate\",\"for\",\"dining_for\",\"for_me\",\"diniing\",\"to_diniing\",\"jump\",\"stairs\",\"F_jump\",\"F2_jump_to\",\"jump_to\",\"to_stairs\",\"F2_pls_jump\",\"pls_jump\",\"stairs_please\",\"satirs\",\"to_satirs\",\"vacuum\",\"dashboard\",\"the_vacuum\",\"vacuum_dashboard\",\"dashboard_please\",\"dashbooard\",\"vacuum_dashbooard\",\"alex\",\"to_alex\",\"allex\",\"to_allex\",\"logbook\",\"to_the\",\"the_logbook\",\"logbook_for\",\"tae\",\"F_tae\",\"F2_tae_me\",\"tae_me\",\"F2_open_bedroom\",\"open_bedroom\",\"oepn\",\"F_oepn\",\"F2_oepn_bedroom\",\"oepn_bedroom\",\"outdoor\",\"to_outdoor\",\"F2_please_go\",\"please_go\",\"outdoor_please\",\"outodor\",\"to_outodor\",\"home\",\"me_home\",\"back\",\"F2_go_back\",\"go_back\",\"back_to\",\"the_home\",\"home_view\",\"hey\",\"F_hey\",\"F2_hey_go\",\"hey_go\",\"view_now\",\"hoome\",\"the_hoome\",\"hoome_view\",\"map\",\"the_map\",\"oppen\",\"F_oppen\",\"F2_oppen_the\",\"oppen_the\",\"F2_show_the\",\"show_the\",\"the_energy\",\"energy_dashboard\",\"you_show\",\"dashboard_now\",\"shw\",\"F_shw\",\"F2_shw_the\",\"shw_the\",\"media\",\"browser\",\"the_media\",\"media_browser\",\"F2_pls_go\",\"pls_go\",\"medai\",\"the_medai\",\"medai_browser\",\"developer\",\"tools\",\"F2_open_developer\",\"open_developer\",\"developer_tools\",\"F2_hey_open\",\"hey_open\",\"F2_oepn_developer\",\"oepn_developer\",\"security\",\"to_security\",\"F2_pls_take\",\"pls_take\",\"takke\",\"F_takke\",\"F2_takke_me\",\"takke_me\",\"climate\",\"F2_open_climate\",\"open_climate\",\"climate_page\",\"page_now\",\"climae\",\"F2_open_climae\",\"open_climae\",\"climae_page\",\"garage\",\"the_garage\",\"garage_view\",\"F2_pls_navigate\",\"pls_navigate\",\"navvigate\",\"F_navvigate\",\"F2_navvigate_to\",\"navvigate_to\",\"alex_dashboard\",\"you_switch\",\"swtch\",\"F_swtch\",\"F2_swtch_to\",\"swtch_to\",\"lights\",\"F2_open_lights\",\"open_lights\",\"lights_page\",\"page_please\",\"pagge\",\"lights_pagge\",\"maintenance\",\"to_maintenance\",\"maintenance_now\",\"maintnance\",\"to_maintnance\",\"head\",\"F_head\",\"F2_head_to\",\"head_to\",\"kitchen_view\",\"F2_please_head\",\"please_head\",\"viwe\",\"kitchen_viwe\",\"bring\",\"up\",\"F_bring\",\"F2_bring_up\",\"bring_up\",\"up_the\",\"the_settings\",\"F2_please_bring\",\"please_bring\",\"settings_for\",\"brng\",\"F_brng\",\"F2_brng_up\",\"brng_up\",\"the_stairs\",\"tke\",\"F_tke\",\"F2_tke_me\",\"tke_me\",\"dining_room\",\"diniing_room\",\"the_guest\",\"F2_oen_the\",\"oen_the\",\"F2_go_home\",\"go_home\",\"home_please\",\"hoem\",\"F2_go_hoem\",\"go_hoem\",\"test\",\"the_test\",\"test_dashboard\",\"opne\",\"F_opne\",\"F2_opne_the\",\"opne_the\",\"the_history\",\"history_page\",\"historry\",\"the_historry\",\"historry_page\",\"vacuum_view\",\"F2_please_switch\",\"please_switch\",\"vcauum\",\"the_vcauum\",\"vcauum_view\",\"automations\",\"F2_open_automations\",\"open_automations\",\"automatios\",\"F2_open_automatios\",\"open_automatios\",\"scripts\",\"to_scripts\",\"sccripts\",\"to_sccripts\",\"logboko\",\"the_logboko\",\"to_settings\",\"you_navigate\",\"navigatte\",\"F_navigatte\",\"F2_navigatte_to\",\"navigatte_to\",\"controls\",\"the_controls\",\"controls_page\",\"contrls\",\"the_contrls\",\"contrls_page\",\"kitchen_page\",\"F2_pls_show\",\"pls_show\",\"page_for\",\"kiitchen\",\"the_kiitchen\",\"kiitchen_page\",\"the_living\",\"room_page\",\"rooom\",\"living_rooom\",\"rooom_page\",\"settings_page\",\"setings\",\"the_setings\",\"setings_page\",\"garage_page\",\"F2_please_take\",\"please_take\",\"the_alex\",\"alex_view\",\"view_for\",\"vew\",\"alex_vew\",\"energy_page\",\"you_jump\",\"ennergy\",\"the_ennergy\",\"ennergy_page\",\"lights_dashboard\",\"F2_please_open\",\"please_open\",\"dashboard_for\",\"F2_oepn_lights\",\"oepn_lights\",\"viw\",\"home_viw\",\"basement\",\"the_basement\",\"basement_view\",\"basement_viwe\",\"nursery\",\"the_nursery\",\"nursery_page\",\"pge\",\"nursery_pge\",\"office\",\"the_office\",\"taek\",\"F_taek\",\"F2_taek_me\",\"taek_me\",\"kids\",\"the_kids\",\"kids_room\",\"bathroom\",\"the_bathroom\",\"bathroom_dashboard\",\"bathroom_dashbooard\",\"patio\",\"the_patio\",\"patio_view\",\"patio_viwe\",\"laundry\",\"the_laundry\",\"laundry_page\",\"you_head\",\"hed\",\"F_hed\",\"F2_hed_to\",\"hed_to\",\"hallway\",\"the_hallway\",\"hallway_view\",\"F2_hey_jump\",\"hey_jump\",\"jummp\",\"F_jummp\",\"F2_jummp_to\",\"jummp_to\",\"turn\",\"off\",\"lamp\",\"F_turn\",\"F2_turn_off\",\"turn_off\",\"off_the\",\"the_lamp\",\"F2_please_turn\",\"please_turn\",\"laamp\",\"the_laamp\",\"on\",\"light\",\"F2_turn_on\",\"turn_on\",\"on_the\",\"kitchen_light\",\"lihgt\",\"kitchen_lihgt\",\"unlock\",\"front\",\"door\",\"F_unlock\",\"F2_unlock_the\",\"unlock_the\",\"the_front\",\"front_door\",\"you_unlock\",\"ulnock\",\"F_ulnock\",\"F2_ulnock_the\",\"ulnock_the\",\"lock\",\"F_lock\",\"F2_lock_the\",\"lock_the\",\"the_door\",\"F2_pls_lock\",\"pls_lock\",\"door_for\",\"lok\",\"F_lok\",\"F2_lok_the\",\"lok_the\",\"garage_now\",\"garaage\",\"the_garaage\",\"close\",\"blinds\",\"F_close\",\"F2_close_the\",\"close_the\",\"the_blinds\",\"F2_hey_close\",\"hey_close\",\"blnids\",\"the_blnids\",\"set\",\"thermostat\",\"70\",\"F_set\",\"F2_set_the\",\"set_the\",\"the_thermostat\",\"thermostat_to\",\"to_70\",\"F2_pls_set\",\"pls_set\",\"70_for\",\"thermosttat\",\"the_thermosttat\",\"thermosttat_to\",\"dim\",\"40\",\"F_dim\",\"F2_dim_the\",\"dim_the\",\"room_lights\",\"lights_to\",\"to_40\",\"F2_please_dim\",\"please_dim\",\"40_now\",\"livnig\",\"the_livnig\",\"livnig_room\",\"everything\",\"in\",\"off_everything\",\"everything_in\",\"in_the\",\"you_turn\",\"bedrom\",\"the_bedrom\",\"start\",\"F_start\",\"F2_start_the\",\"start_the\",\"you_start\",\"vacuum_now\",\"sart\",\"F_sart\",\"F2_sart_the\",\"sart_the\",\"stop\",\"fan\",\"F_stop\",\"F2_stop_the\",\"stop_the\",\"the_fan\",\"F2_hey_stop\",\"hey_stop\",\"stpo\",\"F_stpo\",\"F2_stpo_the\",\"stpo_the\",\"arm\",\"alarm\",\"F_arm\",\"F2_arm_the\",\"arm_the\",\"the_alarm\",\"you_arm\",\"aalrm\",\"the_aalrm\",\"tv\",\"F2_switch_off\",\"switch_off\",\"the_tv\",\"swiitch\",\"F_swiitch\",\"F2_swiitch_off\",\"swiitch_off\",\"play\",\"some\",\"music\",\"F_play\",\"F2_play_some\",\"play_some\",\"some_music\",\"F2_pls_play\",\"pls_play\",\"plya\",\"F_plya\",\"F2_plya_some\",\"plya_some\",\"pause\",\"F_pause\",\"F2_pause_the\",\"pause_the\",\"you_pause\",\"paue\",\"F_paue\",\"F2_paue_the\",\"paue_the\",\"volume\",\"F2_turn_the\",\"turn_the\",\"the_volume\",\"volume_up\",\"up_now\",\"tun\",\"F_tun\",\"F2_tun_the\",\"tun_the\",\"68\",\"degrees\",\"bedroom_to\",\"to_68\",\"68_degrees\",\"you_set\",\"degreees\",\"68_degreees\",\"garage_door\",\"dor\",\"garage_dor\",\"house\",\"F2_lock_up\",\"lock_up\",\"the_house\",\"F2_please_lock\",\"please_lock\",\"house_now\",\"F2_lok_up\",\"lok_up\",\"porch\",\"the_porch\",\"porch_light\",\"light_please\",\"lgiht\",\"porch_lgiht\",\"disarm\",\"F_disarm\",\"F2_disarm_the\",\"disarm_the\",\"F2_pls_disarm\",\"pls_disarm\",\"alarm_now\",\"alamr\",\"the_alamr\",\"room_blinds\",\"blinds_please\",\"bllinds\",\"room_bllinds\",\"all\",\"off_all\",\"all_lights\",\"lights_now\",\"F2_tun_off\",\"tun_off\",\"make\",\"brighter\",\"F_make\",\"F2_make_the\",\"make_the\",\"lamp_brighter\",\"you_make\",\"brightter\",\"lamp_brightter\",\"sofa\",\"30\",\"percent\",\"the_sofa\",\"sofa_lamp\",\"lamp_to\",\"to_30\",\"30_percent\",\"F2_please_set\",\"please_set\",\"percent_for\",\"soffa\",\"the_soffa\",\"soffa_lamp\",\"dishwasher\",\"the_dishwasher\",\"F2_pls_start\",\"pls_start\",\"satrt\",\"F_satrt\",\"F2_satrt_the\",\"satrt_the\",\"you_stop\",\"fan_on\",\"tunr\",\"F_tunr\",\"F2_tunr_the\",\"tunr_the\",\"shut\",\"F_shut\",\"F2_shut_the\",\"shut_the\",\"you_shut\",\"garage_please\",\"garge\",\"the_garge\",\"heater\",\"F2_switch_on\",\"switch_on\",\"the_heater\",\"heater_for\",\"F2_swtch_on\",\"swtch_on\",\"you_please\",\"kithcen\",\"the_kithcen\",\"kithcen_light\",\"F2_please_can\",\"please_can\",\"you_tunr\",\"tunr_on\",\"shelf\",\"the_shelf\",\"shelf_lamp\",\"F2_pls_turn\",\"pls_turn\",\"self\",\"the_self\",\"self_lamp\",\"activate\",\"movie\",\"mode\",\"F_activate\",\"F2_activate_movie\",\"activate_movie\",\"movie_mode\",\"you_activate\",\"acttivate\",\"F_acttivate\",\"F2_acttivate_movie\",\"acttivate_movie\",\"run\",\"night\",\"scene\",\"F_run\",\"F2_run_the\",\"run_the\",\"the_night\",\"night_scene\",\"F2_pls_run\",\"pls_run\",\"nihgt\",\"the_nihgt\",\"nihgt_scene\",\"send\",\"F_send\",\"F2_send_the\",\"send_the\",\"vacuum_home\",\"you_send\",\"seend\",\"F_seend\",\"F2_seend_the\",\"seend_the\",\"mute\",\"F_mute\",\"F2_mute_the\",\"mute_the\",\"you_mute\",\"mue\",\"F_mue\",\"F2_mue_the\",\"mue_the\",\"backyard\",\"the_backyard\",\"backyard_lamp\",\"backyad\",\"the_backyad\",\"backyad_lamp\",\"raise\",\"F_raise\",\"F2_raise_the\",\"raise_the\",\"you_raise\",\"raiise\",\"F_raiise\",\"F2_raiise_the\",\"raiise_the\",\"away\",\"alarm_to\",\"to_away\",\"away_now\",\"aarm\",\"the_aarm\",\"aarm_to\",\"door_now\",\"frnt\",\"the_frnt\",\"frnt_door\",\"blinsd\",\"the_blinsd\",\"the_back\",\"back_door\",\"F2_hey_unlock\",\"hey_unlock\",\"ulock\",\"F_ulock\",\"F2_ulock_the\",\"ulock_the\",\"F2_hey_lock\",\"hey_lock\",\"door_please\",\"lck\",\"F_lck\",\"F2_lck_the\",\"lck_the\",\"unlcok\",\"F_unlcok\",\"F2_unlcok_the\",\"unlcok_the\",\"up_for\",\"for_the\",\"night_please\",\"nigt\",\"the_nigt\",\"F2_pls_close\",\"pls_close\",\"cllose\",\"F_cllose\",\"F2_cllose_the\",\"cllose_the\",\"F2_switch_the\",\"switch_the\",\"the_lights\",\"lights_off\",\"off_please\",\"ligghts\",\"the_ligghts\",\"ligghts_off\",\"basement_light\",\"lighht\",\"basement_lighht\",\"patio_door\",\"you_close\",\"closse\",\"F_closse\",\"F2_closse_the\",\"closse_the\",\"office_fan\",\"F2_hey_turn\",\"hey_turn\",\"fan_for\",\"ofifce\",\"the_ofifce\",\"ofifce_fan\",\"robot\",\"the_robot\",\"robot_vacuum\",\"71\",\"office_to\",\"to_71\",\"71_now\",\"offiec\",\"the_offiec\",\"offiec_to\",\"down\",\"F2_turn_down\",\"turn_down\",\"down_the\",\"dowwn\",\"F2_turn_dowwn\",\"turn_dowwn\",\"dowwn_the\",\"heat\",\"the_heat\",\"heat_up\",\"heeat\",\"the_heeat\",\"heeat_up\",\"the_music\",\"F2_pls_pause\",\"pls_pause\",\"music_for\",\"pasue\",\"F_pasue\",\"F2_pasue_the\",\"pasue_the\",\"which\",\"are\",\"F_which\",\"F2_which_lights\",\"which_lights\",\"lights_are\",\"are_on\",\"F2_please_which\",\"please_which\",\"wich\",\"F_wich\",\"F2_wich_lights\",\"wich_lights\",\"what\",\"time\",\"is\",\"it\",\"F_what\",\"F2_what_time\",\"what_time\",\"time_is\",\"is_it\",\"you_what\",\"tme\",\"F2_what_tme\",\"what_tme\",\"tme_is\",\"how\",\"many\",\"F_how\",\"F2_how_many\",\"how_many\",\"many_lights\",\"you_how\",\"manny\",\"F2_how_manny\",\"how_manny\",\"manny_lights\",\"who\",\"F_who\",\"F2_who_is\",\"who_is\",\"is_home\",\"you_who\",\"hme\",\"is_hme\",\"anyone\",\"F_is\",\"F2_is_anyone\",\"is_anyone\",\"anyone_home\",\"R_status\",\"F2_hey_is\",\"hey_is\",\"home_now\",\"anyne\",\"F2_is_anyne\",\"is_anyne\",\"anyne_home\",\"temperature\",\"F2_what_is\",\"what_is\",\"is_the\",\"the_temperature\",\"temperature_in\",\"F2_please_what\",\"please_what\",\"kitchne\",\"the_kitchne\",\"when\",\"did\",\"F_when\",\"F2_when_did\",\"when_did\",\"did_the\",\"garage_open\",\"you_when\",\"whhen\",\"F_whhen\",\"F2_whhen_did\",\"whhen_did\",\"windows\",\"closed\",\"F_are\",\"F2_are_the\",\"are_the\",\"the_windows\",\"windows_closed\",\"F2_please_are\",\"please_are\",\"windowws\",\"the_windowws\",\"windowws_closed\",\"weather\",\"tomorrow\",\"the_weather\",\"weather_tomorrow\",\"tomoorrow\",\"weather_tomoorrow\",\"warm\",\"outside\",\"F2_how_warm\",\"how_warm\",\"warm_is\",\"it_outside\",\"waarm\",\"F2_how_waarm\",\"how_waarm\",\"waarm_is\",\"doors\",\"F2_which_doors\",\"which_doors\",\"doors_are\",\"are_open\",\"you_which\",\"open_for\",\"whhich\",\"F_whhich\",\"F2_whhich_doors\",\"whhich_doors\",\"humidity\",\"the_humidity\",\"humidity_now\",\"humiidty\",\"the_humiidty\",\"people\",\"many_people\",\"people_are\",\"are_home\",\"F2_pls_how\",\"pls_how\",\"homme\",\"are_homme\",\"battery\",\"level\",\"of\",\"phone\",\"the_battery\",\"battery_level\",\"level_of\",\"of_the\",\"the_phone\",\"phone_please\",\"wat\",\"F_wat\",\"F2_wat_is\",\"wat_is\",\"F_did\",\"F2_did_the\",\"door_unlock\",\"you_did\",\"unlock_please\",\"why\",\"F_why\",\"F2_why_is\",\"why_is\",\"the_light\",\"light_on\",\"F2_please_why\",\"please_why\",\"lght\",\"the_lght\",\"lght_on\",\"power\",\"usage\",\"right\",\"the_power\",\"power_usage\",\"usage_right\",\"right_now\",\"powr\",\"the_powr\",\"powr_usage\",\"any\",\"F2_are_any\",\"are_any\",\"any_windows\",\"windows_open\",\"F2_pls_are\",\"pls_are\",\"any_windowws\",\"windowws_open\",\"long\",\"has\",\"been\",\"F2_how_long\",\"how_long\",\"long_has\",\"has_the\",\"fan_been\",\"been_on\",\"F2_please_how\",\"please_how\",\"on_please\",\"logn\",\"F2_how_logn\",\"how_logn\",\"logn_has\",\"playing\",\"is_playing\",\"playing_on\",\"tv_please\",\"paying\",\"is_paying\",\"paying_on\",\"dark\",\"F2_is_it\",\"it_dark\",\"dark_outside\",\"outsdie\",\"dark_outsdie\",\"thermostat_set\",\"set_to\",\"F2_hey_what\",\"hey_what\",\"does\",\"sun\",\"F2_when_does\",\"when_does\",\"does_the\",\"the_sun\",\"sun_set\",\"F2_please_when\",\"please_when\",\"wen\",\"F_wen\",\"F2_wen_does\",\"wen_does\",\"devices\",\"unavailable\",\"F2_which_devices\",\"which_devices\",\"devices_are\",\"are_unavailable\",\"unavailable_please\",\"devies\",\"F2_which_devies\",\"which_devies\",\"devies_are\",\"cold\",\"F2_how_cold\",\"how_cold\",\"cold_is\",\"bedroom_now\",\"bedorom\",\"the_bedorom\",\"where\",\"F_where\",\"F2_where_is\",\"where_is\",\"F2_please_where\",\"please_where\",\"were\",\"F_were\",\"F2_were_is\",\"were_is\",\"tell\",\"if\",\"F_tell\",\"F2_tell_me\",\"tell_me\",\"me_if\",\"if_the\",\"garage_is\",\"is_open\",\"F2_please_tell\",\"please_tell\",\"opn\",\"is_opn\",\"do\",\"we\",\"have\",\"low\",\"batteries\",\"F_do\",\"F2_do_we\",\"do_we\",\"we_have\",\"have_low\",\"low_batteries\",\"F2_hey_do\",\"hey_do\",\"battreies\",\"low_battreies\",\"forecast\",\"the_forecast\",\"foreccast\",\"the_foreccast\",\"anyone_in\",\"you_is\",\"kitchen_please\",\"left\",\"lights_were\",\"were_left\",\"left_on\",\"F2_hey_which\",\"hey_which\",\"mail\",\"come\",\"F_has\",\"F2_has_the\",\"the_mail\",\"mail_come\",\"you_has\",\"come_now\",\"maiil\",\"the_maiil\",\"maiil_come\",\"i\",\"get\",\"time_did\",\"did_i\",\"i_get\",\"get_home\",\"get_hoem\",\"like\",\"weather_like\",\"like_for\",\"whaat\",\"F_whaat\",\"F2_whaat_is\",\"whaat_is\",\"many_windows\",\"windows_are\",\"open_please\",\"winodws\",\"many_winodws\",\"winodws_are\",\"unlocked\",\"are_unlocked\",\"unlockde\",\"are_unlockde\",\"is_in\",\"F2_please_who\",\"please_who\",\"kitchhen\",\"the_kitchhen\",\"total\",\"today\",\"the_total\",\"total_power\",\"usage_today\",\"today_for\",\"pwer\",\"total_pwer\",\"pwer_usage\",\"many_devices\",\"unavailable_for\",\"deevices\",\"many_deevices\",\"deevices_are\",\"are_off\",\"off_now\",\"wihch\",\"F_wihch\",\"F2_wihch_lights\",\"wihch_lights\",\"many_doors\",\"dors\",\"many_dors\",\"dors_are\",\"the_outside\",\"outside_temperature\",\"temperature_for\",\"tempeerature\",\"outside_tempeerature\",\"lights_turn\",\"tuurn\",\"lights_tuurn\",\"tuurn_on\",\"this\",\"week\",\"energy_usage\",\"usage_this\",\"this_week\",\"week_for\",\"cars\",\"driveway\",\"many_cars\",\"cars_are\",\"are_in\",\"the_driveway\",\"driveway_now\",\"caars\",\"many_caars\",\"caars_are\",\"sensors\",\"F2_which_sensors\",\"which_sensors\",\"sensors_are\",\"senssors\",\"F2_which_senssors\",\"which_senssors\",\"senssors_are\",\"wifi\",\"name\",\"the_wifi\",\"wifi_name\",\"name_please\",\"waht\",\"F_waht\",\"F2_waht_is\",\"waht_is\",\"pool\",\"the_pool\",\"pool_temperature\",\"F2_pls_what\",\"pls_what\",\"tempearture\",\"pool_tempearture\",\"off_for\",\"lihts\",\"many_lihts\",\"lihts_are\",\"offfice\",\"the_offfice\",\"garage_temperature\",\"temperature_please\",\"tempeature\",\"garage_tempeature\",\"doorbell\",\"ring\",\"the_doorbell\",\"doorbell_ring\",\"ring_now\",\"whne\",\"F_whne\",\"F2_whne_did\",\"whne_did\",\"fans\",\"F2_which_fans\",\"which_fans\",\"fans_are\",\"whcih\",\"F_whcih\",\"F2_whcih_fans\",\"whcih_fans\",\"grid\",\"the_grid\",\"grid_power\",\"power_right\",\"rigght\",\"power_rigght\",\"rigght_now\",\"are_away\",\"away_please\",\"peolpe\",\"many_peolpe\",\"peolpe_are\",\"status\",\"F_front\",\"F2_front_door\",\"door_status\",\"F2_please_front\",\"please_front\",\"F2_front_dor\",\"front_dor\",\"dor_status\",\"whats\",\"F_whats\",\"F2_whats_the\",\"whats_the\",\"the_status\",\"status_of\",\"F2_please_whats\",\"please_whats\",\"whaats\",\"F_whaats\",\"F2_whaats_the\",\"whaats_the\",\"locked\",\"F2_is_the\",\"door_locked\",\"locked_please\",\"locekd\",\"door_locekd\",\"open_now\",\"garage_oepn\",\"lamp_on\",\"F2_pls_is\",\"pls_is\",\"on_now\",\"lmp\",\"the_lmp\",\"lmp_on\",\"armed\",\"alarm_armed\",\"F2_please_is\",\"please_is\",\"armed_please\",\"aarm_armed\",\"running\",\"dishwasher_running\",\"running_please\",\"runnig\",\"dishwasher_runnig\",\"charging\",\"vacuum_charging\",\"charging_now\",\"vacumu\",\"the_vacumu\",\"vacumu_charging\",\"F_garage\",\"F2_garage_status\",\"garage_status\",\"F2_hey_garage\",\"hey_garage\",\"F_garge\",\"F2_garge_status\",\"garge_status\",\"F_alarm\",\"F2_alarm_status\",\"alarm_status\",\"you_alarm\",\"status_please\",\"stauts\",\"F2_alarm_stauts\",\"alarm_stauts\",\"F_status\",\"F2_status_of\",\"F2_hey_status\",\"hey_status\",\"thermostat_please\",\"sttaus\",\"F_sttaus\",\"F2_sttaus_of\",\"sttaus_of\",\"F2_how_is\",\"how_is\",\"dooor\",\"front_dooor\",\"door_closed\",\"back_dooor\",\"dooor_closed\",\"window\",\"kitchen_window\",\"window_open\",\"kithen\",\"the_kithen\",\"kithen_window\",\"state\",\"F2_what_state\",\"what_state\",\"state_is\",\"garage_in\",\"in_now\",\"whhat\",\"F_whhat\",\"F2_whhat_state\",\"whhat_state\",\"prch\",\"the_prch\",\"prch_light\",\"tv_on\",\"on_for\",\"fan_running\",\"running_now\",\"runnnig\",\"fan_runnnig\",\"vaucum\",\"the_vaucum\",\"check\",\"F_check\",\"F2_check_the\",\"check_the\",\"F2_please_check\",\"please_check\",\"chcek\",\"F_chcek\",\"F2_chcek_the\",\"chcek_the\",\"door_state\",\"you_front\",\"state_for\",\"staet\",\"door_staet\",\"lockde\",\"door_lockde\",\"basement_door\",\"lcked\",\"door_lcked\",\"the_lock\",\"lock_locked\",\"loked\",\"lock_loked\",\"washing\",\"machine\",\"done\",\"the_washing\",\"washing_machine\",\"machine_done\",\"done_for\",\"dnoe\",\"machine_dnoe\",\"F_thermostat\",\"F2_thermostat_status\",\"thermostat_status\",\"you_thermostat\",\"status_for\",\"F2_thermostat_sttaus\",\"thermostat_sttaus\",\"alarm_for\",\"staatus\",\"the_staatus\",\"staatus_of\",\"room_lamp\",\"you_status\",\"liviing\",\"the_liviing\",\"liviing_room\",\"bedroom_fan\",\"bdroom\",\"the_bdroom\",\"bdroom_fan\",\"closed_now\",\"dor_closed\",\"door_open\",\"dooor_open\",\"F_lamp\",\"F2_lamp_status\",\"lamp_status\",\"you_lamp\",\"stats\",\"F2_lamp_stats\",\"lamp_stats\",\"you_tell\",\"frot\",\"the_frot\",\"frot_door\",\"the_state\",\"state_of\",\"stte\",\"the_stte\",\"stte_of\",\"stove\",\"the_stove\",\"stove_on\",\"stoe\",\"the_stoe\",\"stoe_on\",\"heater_on\",\"hater\",\"the_hater\",\"hater_on\",\"freezer\",\"the_freezer\",\"freezer_door\",\"closed_please\",\"cosed\",\"door_cosed\",\"F_vacuum\",\"F2_vacuum_status\",\"vacuum_status\",\"F2_pls_vacuum\",\"pls_vacuum\",\"satus\",\"F2_vacuum_satus\",\"vacuum_satus\",\"locked_now\",\"loced\",\"door_loced\",\"liight\",\"kitchen_liight\",\"liight_on\",\"door_oppen\",\"door_lock\",\"lcok\",\"door_lcok\",\"the_stats\",\"stats_of\",\"heating\",\"thermostat_heating\",\"thermotsat\",\"the_thermotsat\",\"thermotsat_heating\",\"thermsotat\",\"the_thermsotat\",\"thermsotat_set\",\"sofa_laamp\",\"laamp_on\",\"patio_dooor\",\"dooor_locked\",\"office_light\",\"ligght\",\"office_ligght\",\"ligght_on\",\"nursery_window\",\"nusrery\",\"the_nusrery\",\"nusrery_window\",\"garrage\",\"the_garrage\",\"garrage_door\",\"pump\",\"pool_pump\",\"pump_running\",\"pol\",\"the_pol\",\"pol_pump\",\"basement_dooor\",\"F2_whhat_is\",\"whhat_is\",\"light_off\",\"porrch\",\"the_porrch\",\"porrch_light\",\"controls_for\",\"F2_hey_show\",\"hey_show\",\"cotrols\",\"the_cotrols\",\"cotrols_for\",\"F_controls\",\"F2_controls_for\",\"F2_please_controls\",\"please_controls\",\"lamp_for\",\"lmap\",\"backyard_lmap\",\"presence\",\"detection\",\"toggles\",\"F2_show_presence\",\"show_presence\",\"presence_detection\",\"detection_toggles\",\"pressence\",\"F2_show_pressence\",\"show_pressence\",\"pressence_detection\",\"F_dashboard\",\"F2_dashboard_for\",\"F2_please_dashboard\",\"please_dashboard\",\"rom\",\"living_rom\",\"me_all\",\"all_the\",\"lights_in\",\"housse\",\"the_housse\",\"give\",\"F_give\",\"F2_give_me\",\"give_me\",\"thermostat_controls\",\"F2_pls_give\",\"pls_give\",\"thermostaat\",\"the_thermostaat\",\"thermostaat_controls\",\"about\",\"F2_show_everything\",\"show_everything\",\"everything_about\",\"about_the\",\"everythiing\",\"F2_show_everythiing\",\"show_everythiing\",\"everythiing_about\",\"want\",\"F_i\",\"F2_i_want\",\"i_want\",\"want_controls\",\"F2_please_i\",\"please_i\",\"watn\",\"F2_i_watn\",\"i_watn\",\"watn_controls\",\"the_sensors\",\"sensors_in\",\"bedroom_please\",\"the_senssors\",\"senssors_in\",\"build\",\"a\",\"F_build\",\"F2_build_a\",\"build_a\",\"a_dashboard\",\"for_security\",\"you_build\",\"biuld\",\"F_biuld\",\"F2_biuld_a\",\"biuld_a\",\"lights_for\",\"lgihts\",\"the_lgihts\",\"you_controls\",\"vacuum_please\",\"coontrols\",\"F_coontrols\",\"F2_coontrols_for\",\"coontrols_for\",\"kitchen_devices\",\"kittchen\",\"the_kittchen\",\"kittchen_devices\",\"display\",\"F_display\",\"F2_display_the\",\"display_the\",\"garage_controls\",\"you_display\",\"controls_now\",\"diisplay\",\"F_diisplay\",\"F2_diisplay_the\",\"diisplay_the\",\"need\",\"remote\",\"F2_i_need\",\"i_need\",\"need_the\",\"tv_remote\",\"remote_now\",\"neeed\",\"F2_i_neeed\",\"i_neeed\",\"neeed_the\",\"put\",\"screen\",\"F_put\",\"F2_put_the\",\"put_the\",\"bedroom_lights\",\"lights_on\",\"on_screen\",\"F2_please_put\",\"please_put\",\"screen_please\",\"beroom\",\"the_beroom\",\"beroom_lights\",\"me_what\",\"the_dining\",\"me_whhat\",\"temperatures\",\"me_a\",\"dashboard_of\",\"the_temperatures\",\"you_give\",\"temperatures_please\",\"dashboad\",\"a_dashboad\",\"dashboad_of\",\"power_sensors\",\"senosrs\",\"power_senosrs\",\"switches\",\"F2_show_all\",\"show_all\",\"all_switches\",\"swtches\",\"all_swtches\",\"up_controls\",\"you_bring\",\"bing\",\"F_bing\",\"F2_bing_up\",\"bing_up\",\"panel\",\"alarm_panel\",\"panel_please\",\"alrm\",\"the_alrm\",\"alrm_panel\",\"let\",\"see\",\"cameras\",\"F_let\",\"F2_let_me\",\"let_me\",\"me_see\",\"see_the\",\"the_cameras\",\"F2_please_let\",\"please_let\",\"camears\",\"the_camears\",\"and\",\"the_doors\",\"doors_and\",\"and_windows\",\"wiindows\",\"and_wiindows\",\"card\",\"F2_make_a\",\"make_a\",\"a_card\",\"card_for\",\"thhermostat\",\"the_thhermostat\",\"the_batteries\",\"battries\",\"the_battries\",\"me_controls\",\"stairs_lamp\",\"F2_hey_give\",\"hey_give\",\"me_contrls\",\"contrls_for\",\"that\",\"me_everything\",\"everything_that\",\"that_is\",\"is_on\",\"everytihng\",\"me_everytihng\",\"everytihng_that\",\"F_lights\",\"F2_lights_controls\",\"lights_controls\",\"F2_please_lights\",\"please_lights\",\"controlls\",\"F2_lights_controlls\",\"lights_controlls\",\"F2_show_climate\",\"show_climate\",\"climate_controls\",\"contrrols\",\"climate_contrrols\",\"want_to\",\"to_see\",\"you_i\",\"lock_for\",\"wnt\",\"F2_i_wnt\",\"i_wnt\",\"wnt_to\",\"players\",\"media_players\",\"players_please\",\"medai_players\",\"scenes\",\"the_scenes\",\"scenes_for\",\"for_living\",\"room_please\",\"the_outdoor\",\"outdoor_lights\",\"ouutdoor\",\"the_ouutdoor\",\"ouutdoor_lights\",\"its\",\"vacuum_and\",\"and_its\",\"its_status\",\"status_now\",\"vacum\",\"the_vacum\",\"vacum_and\",\"control\",\"me_control\",\"control_the\",\"F2_pls_let\",\"pls_let\",\"blinds_for\",\"contorl\",\"me_contorl\",\"contorl_the\",\"timers\",\"F2_show_timers\",\"show_timers\",\"timers_for\",\"F2_shwo_timers\",\"shwo_timers\",\"F2_show_unavailable\",\"show_unavailable\",\"unavailable_devices\",\"devices_please\",\"unnavailable\",\"F2_show_unnavailable\",\"show_unnavailable\",\"unnavailable_devices\",\"lamp_controls\",\"controls_please\",\"contols\",\"lamp_contols\",\"F_panel\",\"F2_panel_for\",\"panel_for\",\"you_panel\",\"garage_for\",\"pnael\",\"F_pnael\",\"F2_pnael_for\",\"pnael_for\",\"kitchen_controls\",\"controsl\",\"kitchen_controsl\",\"thermostat_now\",\"thrmostat\",\"the_thrmostat\",\"door_controls\",\"sohw\",\"F_sohw\",\"F2_sohw_me\",\"sohw_me\",\"F2_build_me\",\"build_me\",\"F2_please_build\",\"please_build\",\"buidl\",\"F_buidl\",\"F2_buidl_me\",\"buidl_me\",\"evreything\",\"F2_show_evreything\",\"show_evreything\",\"evreything_in\",\"fan_controls\",\"shoow\",\"F_shoow\",\"F2_shoow_me\",\"shoow_me\",\"F2_hey_display\",\"hey_display\",\"contorls\",\"thermostat_contorls\",\"office_controls\",\"officce\",\"the_officce\",\"officce_controls\",\"F2_pls_controls\",\"pls_controls\",\"polo\",\"the_polo\",\"polo_pump\",\"nursery_lights\",\"nuresry\",\"the_nuresry\",\"nuresry_lights\",\"you_dashboard\",\"gaarge\",\"the_gaarge\",\"heatter\",\"the_heatter\",\"dooor_controls\",\"basement_lights\",\"dipslay\",\"F_dipslay\",\"F2_dipslay_the\",\"dipslay_the\",\"F2_lamp\",\"L_1\",\"lapm\",\"F_lapm\",\"F2_lapm\",\"F_kitchen\",\"F2_kitchen\",\"kichen\",\"F_kichen\",\"F2_kichen\",\"F_low\",\"F2_low_battery\",\"low_battery\",\"battrey\",\"F2_low_battrey\",\"low_battrey\",\"F_doors\",\"F2_doors_open\",\"doors_open\",\"F_dors\",\"F2_dors_open\",\"dors_open\",\"F_unavailable\",\"F2_unavailable\",\"unavialable\",\"F_unavialable\",\"F2_unavialable\",\"F_temperature\",\"F2_temperature\",\"temperatue\",\"F_temperatue\",\"F2_temperatue\",\"frront\",\"F_frront\",\"F2_frront_door\",\"frront_door\",\"F2_lights_on\",\"ligths\",\"F_ligths\",\"F2_ligths_on\",\"ligths_on\",\"F_living\",\"F2_living_room\",\"room_scenes\",\"sccenes\",\"room_sccenes\",\"F2_garage\",\"grage\",\"F_grage\",\"F2_grage\",\"F_bedroom\",\"F2_bedroom_fan\",\"bedrroom\",\"F_bedrroom\",\"F2_bedrroom_fan\",\"bedrroom_fan\",\"motion\",\"F_motion\",\"F2_motion\",\"mtoion\",\"F_mtoion\",\"F2_mtoion\",\"hall\",\"F_hall\",\"F2_hall\",\"hal\",\"F_hal\",\"F2_hal\",\"F_dining\",\"F2_dining_lamp\",\"dining_lamp\",\"dniing\",\"F_dniing\",\"F2_dniing_lamp\",\"dniing_lamp\",\"F_power\",\"F2_power\",\"F_pwer\",\"F2_pwer\",\"F_sofa\",\"F2_sofa\",\"sfoa\",\"F_sfoa\",\"F2_sfoa\",\"F_guest\",\"F2_guest_room\",\"lihgts\",\"room_lihgts\",\"F2_vacuum\",\"vacuuum\",\"F_vacuuum\",\"F2_vacuuum\",\"F2_thermostat\",\"themostat\",\"F_themostat\",\"F2_themostat\",\"F_humidity\",\"F2_humidity\",\"humiity\",\"F_humiity\",\"F2_humiity\",\"F_shelf\",\"F2_shelf\",\"shlef\",\"F_shlef\",\"F2_shlef\",\"F_battery\",\"F2_battery\",\"bttery\",\"F_bttery\",\"F2_bttery\",\"F_windows\",\"F2_windows\",\"F_winodws\",\"F2_winodws\",\"F2_alarm\",\"F_alrm\",\"F2_alrm\",\"F_porch\",\"F2_porch\",\"porh\",\"F_porh\",\"F2_porh\",\"F_stairs\",\"F2_stairs_lamp\",\"F2_stairs_lmap\",\"stairs_lmap\",\"F_tv\",\"F2_tv\",\"F_blinds\",\"F2_blinds\",\"binds\",\"F_binds\",\"F2_binds\",\"F_backyard\",\"F2_backyard\",\"backyrad\",\"F_backyrad\",\"F2_backyrad\",\"F_fan\",\"F2_fan\",\"F_scenes\",\"F2_scenes\",\"senes\",\"F_senes\",\"F2_senes\",\"F_presence\",\"F2_presence\",\"preesence\",\"F_preesence\",\"F2_preesence\",\"F_dishwasher\",\"F2_dishwasher\",\"dishwasehr\",\"F_dishwasehr\",\"F2_dishwasehr\",\"F2_garage_door\",\"F2_garage_dooor\",\"garage_dooor\",\"F2_kitchen_lights\",\"kitchen_lights\",\"kitcheen\",\"F_kitcheen\",\"F2_kitcheen_lights\",\"kitcheen_lights\",\"F2_open_doors\",\"open_doors\",\"dooors\",\"F2_open_dooors\",\"open_dooors\",\"sensor\",\"F_sensor\",\"F2_sensor\",\"senosr\",\"F_senosr\",\"F2_senosr\",\"F2_unavailable_lights\",\"unavailable_lights\",\"ligts\",\"F2_unavailable_ligts\",\"unavailable_ligts\",\"F_energy\",\"F2_energy\",\"F_ennergy\",\"F2_ennergy\",\"F_light\",\"F2_light\",\"F_lihgt\",\"F2_lihgt\",\"F2_garage_lights\",\"garage_lights\",\"F2_garge_lights\",\"garge_lights\",\"F2_bedroom_lamp\",\"bedroom_lamp\",\"lap\",\"F2_bedroom_lap\",\"bedroom_lap\",\"room_fan\",\"liiving\",\"F_liiving\",\"F2_liiving_room\",\"liiving_room\",\"F_door\",\"F2_door_sensor\",\"door_sensor\",\"sensr\",\"F2_door_sensr\",\"door_sensr\",\"F2_porch_light\",\"F2_porch_liight\",\"porch_liight\",\"F2_kitchen_fan\",\"kitchen_fan\",\"F_kitchne\",\"F2_kitchne_fan\",\"kitchne_fan\",\"F2_stairs_light\",\"stairs_light\",\"stars\",\"F_stars\",\"F2_stars_light\",\"stars_light\",\"F2_dining_lights\",\"dining_lights\",\"lighhts\",\"F2_dining_lighhts\",\"dining_lighhts\",\"F_back\",\"F2_back_door\",\"bakc\",\"F_bakc\",\"F2_bakc_door\",\"bakc_door\",\"side\",\"F_side\",\"F2_side_door\",\"side_door\",\"F2_kitchen_door\",\"kitchen_door\",\"F2_kichen_door\",\"kichen_door\",\"F_patio\",\"F2_patio_door\",\"ptio\",\"F_ptio\",\"F2_ptio_door\",\"ptio_door\",\"entry\",\"F_entry\",\"F2_entry_door\",\"entry_door\",\"doro\",\"F2_entry_doro\",\"entry_doro\",\"F2_door_lock\",\"F2_door_lcok\",\"shed\",\"F_shed\",\"F2_shed_door\",\"shed_door\",\"sheed\",\"F_sheed\",\"F2_sheed_door\",\"sheed_door\",\"F_basement\",\"F2_basement_door\",\"baement\",\"F_baement\",\"F2_baement_door\",\"baement_door\"]]"), KN = [
 	"navigate",
 	"command",
 	"question",
+	"status",
 	"show",
 	"search"
-], UN = (e) => e.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean), WN = /^(?:is|are|was|were|which|what|whats|who|whos|when|where|why|how|does|do|did|can|has|have|tell|anyone)$/, GN = /^(?:go|navigate|jump|head|take|bring)$/, KN = /^(?:show|display|controls|dashboard|build|panel|let|give|i|put|make|pull)$/, qN = /^(?:turn|set|lock|unlock|close|start|stop|arm|disarm|play|pause|mute|run|activate|dim|raise|lower|switch|shut|open|please|pls|could|kill|bump|put)$/;
-function JN(e) {
-	let t = UN(e), n = t[0] ?? "";
-	return t.length === 0 ? "search" : WN.test(n) || /\?\s*$/.test(e) ? "question" : GN.test(n) && /\b(?:to|view|page|dashboard|settings|home)\b/.test(e) ? "navigate" : KN.test(n) || /\bcontrols\b/.test(e) && t.length > 2 ? "show" : qN.test(n) ? "command" : "search";
+], qN = (e) => e.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(Boolean), JN = /^(?:is|are|was|were|which|what|whats|who|whos|when|where|why|how|does|do|did|can|has|have|tell|anyone)$/, YN = /^(?:go|navigate|jump|head|take|bring)$/, XN = /^(?:show|display|controls|dashboard|build|panel|let|give|i|put|make|pull)$/, ZN = /\b(?:status|state)\b/, QN = /^\s*(?:is|are)\b.*\b(?:locked|unlocked|open|closed|shut|on|off|armed|disarmed|running|charging|done|home|away)\b/, $N = /^(?:turn|set|lock|unlock|close|start|stop|arm|disarm|play|pause|mute|run|activate|dim|raise|lower|switch|shut|open|please|pls|could|kill|bump|put)$/;
+function eP(e) {
+	let t = qN(e), n = t[0] ?? "";
+	return t.length === 0 ? "search" : ZN.test(e) || QN.test(e) ? "status" : JN.test(n) || /\?\s*$/.test(e) ? "question" : YN.test(n) && /\b(?:to|view|page|dashboard|settings|home)\b/.test(e) ? "navigate" : XN.test(n) || /\bcontrols\b/.test(e) && t.length > 2 ? "show" : $N.test(n) ? "command" : "search";
 }
-function YN(e) {
-	let t = UN(e);
+function tP(e) {
+	let t = qN(e);
 	return [
 		...t,
 		`F_${t[0] ?? ""}`,
 		`F2_${t.slice(0, 2).join("_")}`,
 		`L_${Math.min(t.length, 6)}`,
 		...t.slice(1).map((e, n) => `${t[n]}_${e}`),
-		`R_${JN(e)}`
+		`R_${eP(e)}`
 	];
 }
-var XN = 300, ZN = (e) => HN.includes(e);
-function QN(e) {
-	let t = (0, BN.default)();
-	return t.definePrepTasks([(e) => YN(e)]), t.defineConfig({
+var nP = 300, rP = (e) => KN.includes(e);
+function iP(e) {
+	let t = (0, WN.default)();
+	return t.definePrepTasks([(e) => tP(e)]), t.defineConfig({
 		considerOnlyPresence: !0,
 		smoothingFactor: 1
 	}), t.importJSON(e), t.consolidate(), (e) => {
-		let n = t.computeOdds(e.slice(0, XN)), r = Math.max(...n.map((e) => e[1])), i = n.map(([e, t]) => [e, 2 ** (t - r)]), a = i.reduce((e, [, t]) => e + t, 0), [o, s] = i.reduce((e, t) => t[1] > e[1] ? t : e);
-		return ZN(o) && a > 0 ? {
+		let n = t.computeOdds(e.slice(0, nP)), r = Math.max(...n.map((e) => e[1])), i = n.map(([e, t]) => [e, 2 ** (t - r)]), a = i.reduce((e, [, t]) => e + t, 0), [o, s] = i.reduce((e, t) => t[1] > e[1] ? t : e);
+		return rP(o) && a > 0 ? {
 			intent: o,
 			confidence: s / a
 		} : {
@@ -37324,17 +37337,17 @@ function QN(e) {
 		};
 	};
 }
-var $N;
-function eP(e) {
-	return $N ??= QN(JSON.stringify(VN)), $N(e);
+var aP;
+function oP(e) {
+	return aP ??= iP(JSON.stringify(GN)), aP(e);
 }
 // src/intent/route.ts
-var tP = [
+var sP = [
 	"auto",
 	"assist",
 	"ask"
 ];
-function nP(e, { assist: t, mode: n }) {
+function cP(e, { assist: t, mode: n }) {
 	if (!t || n === "ask") return {
 		route: "ask",
 		reason: t ? "pinned to Ask AI" : "Ask AI"
@@ -37351,7 +37364,7 @@ function nP(e, { assist: t, mode: n }) {
 		route: "search",
 		reason: "a history graph"
 	};
-	let { intent: r, confidence: i } = eP(e), a = {
+	let { intent: r, confidence: i } = oP(e), a = {
 		intent: r,
 		confidence: i
 	};
@@ -37371,6 +37384,11 @@ function nP(e, { assist: t, mode: n }) {
 			...a,
 			reason: "a question"
 		};
+		case "status": return {
+			route: "status",
+			...a,
+			reason: "the state of one device"
+		};
 		case "show": return {
 			route: "ask",
 			...a,
@@ -37389,24 +37407,25 @@ function nP(e, { assist: t, mode: n }) {
 	}
 }
 // src/intent/routeFeedback.ts
-var rP = "generative-dash:route-feedback", iP = 200, aP = () => {
+var lP = "generative-dash:route-feedback", uP = 200, dP = () => {
 	try {
 		return globalThis.localStorage;
 	} catch {
 		return;
 	}
-}, oP = [
+}, fP = [
 	"assist",
 	"ask",
-	"search"
+	"search",
+	"status"
 ];
-function sP() {
+function pP() {
 	try {
-		let e = JSON.parse(aP()?.getItem("generative-dash:route-feedback") ?? "[]");
+		let e = JSON.parse(dP()?.getItem("generative-dash:route-feedback") ?? "[]");
 		return Array.isArray(e) ? e.flatMap((e) => {
 			let t = e;
-			return t && typeof t.text == "string" && typeof t.at == "number" && oP.includes(String(t.from)) && oP.includes(String(t.to)) ? [{
-				text: t.text.slice(0, iP),
+			return t && typeof t.text == "string" && typeof t.at == "number" && fP.includes(String(t.from)) && fP.includes(String(t.to)) ? [{
+				text: t.text.slice(0, uP),
 				from: t.from,
 				to: t.to,
 				at: t.at
@@ -37416,75 +37435,213 @@ function sP() {
 		return [];
 	}
 }
-function cP(e, t = Date.now()) {
-	let n = e.text.trim().slice(0, iP);
+function mP(e, t = Date.now()) {
+	let n = e.text.trim().slice(0, uP);
 	if (!n || e.from === e.to) return;
 	let r = [{
 		text: n,
 		from: e.from,
 		to: e.to,
 		at: t
-	}, ...sP().filter((e) => e.text !== n)].slice(0, 100);
+	}, ...pP().filter((e) => e.text !== n)].slice(0, 100);
 	try {
-		aP()?.setItem(rP, JSON.stringify(r));
+		dP()?.setItem(lP, JSON.stringify(r));
 	} catch {}
 }
 // src/components/useRoutedAsk.ts
-var lP = (e) => e.phase === "done" && (e.error !== null || e.result?.kind === "error");
-function uP({ chat: e, assist: t, hasAssist: n, askRoute: r }) {
-	let [i, a] = (0, _.useState)(null), o = (0, _.useCallback)((n, r, i, o) => {
-		a({
+var hP = (e) => e.phase === "done" && (e.error !== null || e.result?.kind === "error");
+function gP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i }) {
+	let [a, o] = (0, _.useState)(null), s = (0, _.useCallback)((n, r, i, a, s) => {
+		o({
 			route: n,
 			text: r,
 			decision: i,
-			escalated: o
+			escalated: a,
+			...s ? { status: s } : {}
 		}), n !== "ask" && e.clear(), n !== "assist" && t.cancel(), n === "ask" && e.send(r), n === "assist" && t.send(r);
-	}, [e, t]), s = (0, _.useCallback)((e) => {
+	}, [e, t]), c = (0, _.useCallback)((e) => {
 		let t = e.trim();
 		if (!t) return;
-		let i = nP(t, {
+		let a = cP(t, {
 			assist: n,
 			mode: r
 		});
-		o(i.route, t, i, !1);
+		if (a.route === "status") {
+			let e = i(t);
+			e ? s("status", t, a, !1, e) : s("assist", t, {
+				...a,
+				route: "assist",
+				reason: "no matching device, so asking Assist"
+			}, !1);
+		} else s(a.route, t, a, !1);
 	}, [
-		o,
+		s,
 		n,
-		r
-	]), c = (0, _.useCallback)((e) => {
-		i && i.route !== e && (cP({
-			text: i.text,
-			from: i.route,
+		r,
+		i
+	]), l = (0, _.useCallback)((e) => {
+		a && a.route !== e && (mP({
+			text: a.text,
+			from: a.route,
 			to: e
-		}), o(e, i.text, {
+		}), s(e, a.text, {
 			route: e,
 			reason: "you chose this"
 		}, !1));
-	}, [i, o]), l = (0, _.useCallback)(() => {
-		a(null), e.clear(), t.clear();
+	}, [a, s]), u = (0, _.useCallback)(() => {
+		o(null), e.clear(), t.clear();
 	}, [e, t]);
 	return (0, _.useEffect)(() => {
-		i && i.route === "assist" && !i.escalated && r === "auto" && t.state.text === i.text && lP(t.state) && o("ask", i.text, i.decision, !0);
+		if (a && a.route === "assist" && !a.escalated && r === "auto" && t.state.text === a.text && hP(t.state)) {
+			let e = i(a.text);
+			e ? s("status", a.text, a.decision, !0, e) : s("ask", a.text, a.decision, !0);
+		}
 	}, [
-		i,
+		a,
 		t.state,
 		r,
-		o
+		s,
+		i
 	]), {
-		routed: i,
-		run: s,
-		switchTo: c,
-		clear: l
+		routed: a,
+		run: c,
+		switchTo: l,
+		clear: u
+	};
+}
+// src/components/StatusBody.tsx
+function _P({ answer: e, host: t, columns: n }) {
+	let r = wO() !== null && EO(), i = (0, _.useMemo)(() => {
+		let n = new Map(t.entities().map((e) => [e.entity_id, e]));
+		return e.entityIds.flatMap((e) => {
+			let t = n.get(e);
+			return t ? [{
+				entity: t,
+				score: 1
+			}] : [];
+		});
+	}, [e, t]);
+	return /* @__PURE__ */ (0, V.jsxs)(V.Fragment, { children: [/* @__PURE__ */ (0, V.jsx)(ou, {
+		role: "status",
+		"aria-live": "polite",
+		"data-status-answer": !0,
+		sx: { mb: r && i.length > 0 ? 1.5 : 0 },
+		children: e.sentences.map((e) => /* @__PURE__ */ (0, V.jsx)(hu, {
+			variant: "body1",
+			children: e
+		}, e))
+	}), r && i.length > 0 ? /* @__PURE__ */ (0, V.jsx)(XO, {
+		hits: i,
+		columns: n
+	}) : null] });
+}
+// src/answer/statusAnswer.ts
+var vP = 3, yP = 6, bP = /* @__PURE__ */ new Set([
+	"lock",
+	"cover",
+	"binary_sensor",
+	"light",
+	"switch",
+	"fan",
+	"climate",
+	"alarm_control_panel",
+	"media_player",
+	"vacuum",
+	"sensor",
+	"person",
+	"device_tracker",
+	"input_boolean",
+	"water_heater",
+	"humidifier",
+	"valve",
+	"siren",
+	"weather",
+	"lawn_mower"
+]), xP = /\b(?:what|whats|what's|is|are|was|the|of|status|state|check|tell|me|give|get|show|how|right|now|currently|current|please|pls|can|you|if|a|an|in|on|off|locked|unlocked|open|closed|shut|armed|disarmed|running|charging|done|home|away|doing|up|with|set|to|at|reading)\b/gi, SP = [
+	[/\bunlocked\b/i, "unlocked"],
+	[/\blocked\b/i, "locked"],
+	[/\bopen\b/i, "open"],
+	[/\b(?:closed|shut)\b/i, "closed"],
+	[/\bdisarmed\b/i, "disarmed"],
+	[/\barmed\b/i, "armed"],
+	[/\bon\b/i, "on"],
+	[/\boff\b/i, "off"],
+	[/\bhome\b/i, "home"],
+	[/\baway\b/i, "away"]
+], CP = /* @__PURE__ */ new Set([
+	"door",
+	"window",
+	"garage_door",
+	"garage",
+	"opening",
+	"gate"
+]), wP = (e) => e.replace(/_/g, " "), TP = (e) => e.state === "unavailable" || e.state === "unknown", EP = (e) => (e.domain === "binary_sensor" || e.domain === "cover") && (e.domain === "cover" || CP.has(e.device_class ?? ""));
+function DP(e) {
+	if (!TP(e)) {
+		if (e.domain === "lock") return e.state === "locked" || e.state === "unlocked" ? e.state : void 0;
+		if (EP(e)) return e.state === "open" || e.state === "on" ? "open" : e.state === "closed" || e.state === "off" ? "closed" : void 0;
+		if (e.domain === "alarm_control_panel") return e.state.startsWith("armed") ? "armed" : e.state === "disarmed" ? "disarmed" : void 0;
+		if (e.domain === "person" || e.domain === "device_tracker") return e.state === "home" || e.state === "not_home" ? e.state === "home" ? "home" : "away" : void 0;
+		if ([
+			"light",
+			"switch",
+			"fan",
+			"input_boolean",
+			"media_player",
+			"climate"
+		].includes(e.domain)) return e.state === "off" ? "off" : e.state === "on" ? "on" : void 0;
+	}
+}
+function OP(e) {
+	if (TP(e)) return `${e.name} is ${e.state}`;
+	let t = e.unit ? ` ${e.unit}` : "";
+	if (e.domain === "lock") return `${e.name} is ${wP(e.state)}`;
+	if (EP(e)) {
+		let t = DP(e) ?? wP(e.state);
+		return `${e.name} is ${t}${e.position !== void 0 && e.domain === "cover" && t === "open" ? ` (${e.position}%)` : ""}`;
+	}
+	if (e.domain === "climate") {
+		let t = [
+			wP(e.state),
+			e.current_temperature === void 0 ? "" : `${e.current_temperature}°`,
+			e.target_temperature === void 0 ? "" : `set to ${e.target_temperature}°`
+		].filter(Boolean);
+		return `${e.name} is ${t.join(", ")}`;
+	}
+	return e.domain === "light" ? `${e.name} is ${e.state}${e.state === "on" && e.brightness_pct !== void 0 ? ` at ${e.brightness_pct}%` : ""}` : e.domain === "alarm_control_panel" || e.domain === "media_player" || e.domain === "vacuum" ? `${e.name} is ${wP(e.state)}` : e.domain === "person" || e.domain === "device_tracker" ? `${e.name} is ${e.state === "not_home" ? "away" : e.state}` : e.domain === "sensor" ? `${e.name} is ${e.state}${t}` : `${e.name} is ${wP(e.state)}${t}`;
+}
+function kP(e, t) {
+	if (!/^\s*(?:is|are)\b/i.test(e)) return;
+	let n = SP.find(([t]) => t.test(e))?.[1], r = DP(t);
+	if (n && r) return n === r ? "Yes" : "No";
+}
+var AP = (e) => e.replace(/[?!.,]/g, " ").replace(xP, " ").replace(/\s+/g, " ").trim(), jP = (e, t) => RegExp(`\\b${t}\\b`, "i").test(e);
+function MP(e, t, n) {
+	let r = AP(e);
+	if (r.length < 2) return null;
+	let i = jP(e, "battery"), a = t.filter((e) => bP.has(e.domain) && (i || e.device_class !== "battery") && (!cg(e) || e.device_class === "battery")).map((t) => ({
+		e: t,
+		score: vt(r, t),
+		key: rg(t, e, !0)
+	})).filter((e) => e.score > 0);
+	if (a.length === 0 || a.length > yP) return null;
+	let o = a.sort((e, t) => ig(e.key, t.key) || t.score - e.score || e.e.name.localeCompare(t.e.name, "en")).slice(0, vP).map((e) => e.e);
+	return {
+		sentences: o.map((t, n) => {
+			let r = n === 0 ? kP(e, t) : void 0;
+			return r ? `${r}, ${OP(t)}` : OP(t);
+		}),
+		entityIds: o.map((e) => e.entity_id)
 	};
 }
 // src/components/usePopoverDismiss.ts
-var dP = (e) => e instanceof HTMLElement && e.id === "portals";
-function fP(e, t, n, r) {
+var NP = (e) => e instanceof HTMLElement && e.id === "portals";
+function PP(e, t, n, r) {
 	(0, _.useEffect)(() => {
 		if (!e) return;
 		let i = (e) => {
 			let i = e.composedPath();
-			i.includes(t.current) || i.includes(n.current) || i.some(dP) || r();
+			i.includes(t.current) || i.includes(n.current) || i.some(NP) || r();
 		};
 		return document.addEventListener("pointerdown", i, !0), document.addEventListener("hass-more-info", r, !0), () => {
 			document.removeEventListener("pointerdown", i, !0), document.removeEventListener("hass-more-info", r, !0);
@@ -37496,14 +37653,14 @@ function fP(e, t, n, r) {
 		r
 	]);
 }
-var pP = [
+var FP = [
 	"lights on",
 	"unavailable",
 	"low battery",
 	"doors open",
 	"temperature graph",
 	"power last 24h"
-], mP = 1500, hP = {
+], IP = 1500, LP = {
 	"& .MuiOutlinedInput-root": {
 		bgcolor: "var(--card-background-color, transparent)",
 		borderRadius: "var(--ha-card-border-radius, 12px)",
@@ -37512,16 +37669,17 @@ var pP = [
 	},
 	"& .MuiOutlinedInput-notchedOutline": { borderColor: "var(--divider-color, rgba(127,127,127,.4))" },
 	"& .Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "var(--primary-color, currentColor)" }
-}, gP = 480, _P = (e) => e ? [...e.querySelectorAll("[data-option]")] : [], vP = (e) => e instanceof Element && e.closest("[role=dialog], [role=alertdialog]") !== null;
-function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDomains: a, excludeEntities: o, limit: s = 24, initialQuery: c = "", suggestions: l, results: u = "dropdown", below: d, showHeadings: f, controlFirst: p = !0, askRender: m = "direct", columns: h, recentQueries: g = 6, assistAgent: v, askRoute: y = "auto" }) {
+}, RP = 480, zP = (e) => e ? [...e.querySelectorAll("[data-option]")] : [], BP = (e) => e instanceof Element && e.closest("[role=dialog], [role=alertdialog]") !== null;
+function VP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDomains: a, excludeEntities: o, limit: s = 24, initialQuery: c = "", suggestions: l, results: u = "dropdown", below: d, showHeadings: f, controlFirst: p = !0, askRender: m = "direct", columns: h, recentQueries: g = 6, assistAgent: v, askRoute: y = "auto" }) {
 	let b = kh(), x = gk(), S = x !== null && !x.expanded, C = u === "dropdown", w = t === "ask", T = v !== void 0, [E, D] = (0, _.useState)(c), [O, k] = (0, _.useState)(""), [A, j] = (0, _.useState)(c), [M, N] = (0, _.useState)(0), [P, F] = (0, _.useState)(!1), ee = qb(void 0, {
 		askRender: m,
 		limit: s
-	}), [I, L] = (0, _.useState)([]), [te, ne] = (0, _.useState)([]), re = dN("search", g), ie = dN("ask", g), R = MN(b, v), ae = uP({
+	}), [I, L] = (0, _.useState)([]), [te, ne] = (0, _.useState)([]), re = dN("search", g), ie = dN("ask", g), R = IN(b, v), ae = gP({
 		chat: ee,
 		assist: R,
 		hasAssist: T,
-		askRoute: y
+		askRoute: y,
+		status: (0, _.useCallback)((e) => MP(e, b.entities(), b.areas()), [b])
 	}), { routed: oe } = ae, se = (0, _.useSyncExternalStore)(e.subscribe, e.snapshot, e.snapshot), ce = (0, _.useRef)(null), le = (0, _.useRef)(null), ue = (0, _.useRef)(null), de = (0, _.useRef)(!1), z = (0, _.useId)(), B = _u(ce), fe = w ? O : E, pe = oe !== null || ee.output !== "" || ee.streaming || ee.error !== null || te.length > 0, me = fe.trim() !== "";
 	(0, _.useEffect)(() => {
 		if (E === A) return;
@@ -37566,7 +37724,7 @@ function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	}, [x]), ve = he.hits.length, ye = re.add;
 	(0, _.useEffect)(() => {
 		if (w || g === 0 || A.trim().length < 2 || ve === 0) return;
-		let e = setTimeout(() => ye(A), mP);
+		let e = setTimeout(() => ye(A), IP);
 		return () => clearTimeout(e);
 	}, [
 		w,
@@ -37578,7 +37736,7 @@ function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	let be = (0, _.useCallback)(() => F(!1), []);
 	(0, _.useEffect)(() => {
 		S && F(!1);
-	}, [S]), fP(C && P && !S, ce, ue, be);
+	}, [S]), PP(C && P && !S, ce, ue, be);
 	let xe = (e) => {
 		D(e), j(e), N(0), C && F(e.trim() !== "");
 	}, Se = async (e) => {
@@ -37600,19 +37758,19 @@ function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	}, Oe = () => {
 		x?.foldable && !(C && P) ? x.fold(!0) : (F(!1), de.current = !0, le.current?.focus(), de.current = !1);
 	}, ke = (e) => {
-		e.key === "Escape" ? (e.stopPropagation(), Oe()) : e.key === "ArrowDown" && C && !w && (F(!0), _P(ue.current)[0]?.focus(), _P(ue.current).length > 0 && e.preventDefault());
+		e.key === "Escape" ? (e.stopPropagation(), Oe()) : e.key === "ArrowDown" && C && !w && (F(!0), zP(ue.current)[0]?.focus(), zP(ue.current).length > 0 && e.preventDefault());
 	}, Ae = (e) => {
-		if (e.key === "Escape" && !vP(e.target)) {
+		if (e.key === "Escape" && !BP(e.target)) {
 			e.stopPropagation(), Oe();
 			return;
 		}
 		if (w || e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-		let t = _P(ue.current), n = t.findIndex((t) => t === e.target || t.contains(e.target));
+		let t = zP(ue.current), n = t.findIndex((t) => t === e.target || t.contains(e.target));
 		n < 0 || (e.preventDefault(), e.key === "ArrowUp" && n === 0 ? le.current?.focus() : t[Math.min(t.length - 1, Math.max(0, n + (e.key === "ArrowDown" ? 1 : -1)))]?.focus());
 	}, je = w ? ie : re, Me = je.list.length > 0, Ne = (e) => Me ? je.list : l ?? e, Pe = /* @__PURE__ */ (0, V.jsx)($M, {
 		result: he,
 		searching: A.trim() !== "",
-		suggestions: Ne(pP),
+		suggestions: Ne(FP),
 		recent: Me,
 		onForget: je.forget,
 		nav: ge,
@@ -37639,7 +37797,7 @@ function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		total: ee.total,
 		shown: ee.shown,
 		onMore: ee.more
-	}), Ie = /* @__PURE__ */ (0, V.jsx)(FN, {
+	}), Ie = /* @__PURE__ */ (0, V.jsx)(zN, {
 		state: R.state,
 		host: b,
 		onConfirm: () => void R.confirm(),
@@ -37661,14 +37819,18 @@ function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		o,
 		s,
 		p
-	]), Re = oe === null || !T ? Fe : /* @__PURE__ */ (0, V.jsxs)(V.Fragment, { children: [oe.route === "assist" ? Ie : oe.route === "search" && Le ? /* @__PURE__ */ (0, V.jsx)($M, {
+	]), Re = oe === null || !T ? Fe : /* @__PURE__ */ (0, V.jsxs)(V.Fragment, { children: [oe.route === "assist" ? Ie : oe.route === "status" && oe.status ? /* @__PURE__ */ (0, V.jsx)(_P, {
+		answer: oe.status,
+		host: b,
+		columns: h
+	}) : oe.route === "search" && Le ? /* @__PURE__ */ (0, V.jsx)($M, {
 		result: Le,
 		searching: !0,
 		suggestions: [],
 		onApply: () => void 0,
 		onMore: () => void 0,
 		columns: h
-	}) : Fe, /* @__PURE__ */ (0, V.jsx)(RN, {
+	}) : Fe, /* @__PURE__ */ (0, V.jsx)(HN, {
 		routed: oe,
 		pinned: y !== "auto",
 		onSwitch: ae.switchTo
@@ -37691,7 +37853,7 @@ function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 				placeholder: w ? T ? "Ask anything..." : "Ask for a dashboard..." : "Search your entities...",
 				value: fe,
 				inputRef: le,
-				sx: hP,
+				sx: LP,
 				onChange: (e) => Te(e.target.value),
 				onFocus: Ee,
 				onKeyDown: ke,
@@ -37742,7 +37904,7 @@ function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 								/* @__PURE__ */ (0, V.jsx)(Vk, {
 									mode: t,
 									onChange: De,
-									compact: r || (B ?? 1e400) < gP
+									compact: r || (B ?? 1e400) < RP
 								})
 							]
 						})
@@ -37777,35 +37939,35 @@ function yP({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	] });
 }
 // src/presets/types.ts
-var bP = [
+var HP = [
 	"ask",
 	"light",
 	"switch",
 	"climate",
 	"lock",
 	"sensor"
-], xP = {
+], UP = {
 	light: kM,
 	switch: KM,
 	climate: tM,
 	lock: FM,
 	sensor: UM
-}, SP = (e) => `No ${e.noun} match`;
-function CP(e, t, n, r) {
-	let i = xP[e], a = {
+}, WP = (e) => `No ${e.noun} match`;
+function GP(e, t, n, r) {
+	let i = UP[e], a = {
 		...r,
 		groupByArea: r.groupByArea ?? i.groupByAreaDefault
 	}, o = wM(t, n, i.domains, a);
 	return {
 		text: i.build(o, a),
-		empty: SP(i)
+		empty: WP(i)
 	};
 }
 // src/components/PresetCard.tsx
-function wP({ name: e, input: t, columns: n, source: r }) {
+function KP({ name: e, input: t, columns: n, source: r }) {
 	let i = kh();
 	(0, _.useSyncExternalStore)(r.subscribe, r.snapshot, r.snapshot);
-	let { text: a, empty: o } = CP(e, i.entities(), i.areas(), t), s = (0, _.useMemo)(() => a ? /* @__PURE__ */ (0, V.jsx)(aS, {
+	let { text: a, empty: o } = GP(e, i.entities(), i.areas(), t), s = (0, _.useMemo)(() => a ? /* @__PURE__ */ (0, V.jsx)(aS, {
 		response: a,
 		library: QO,
 		isStreaming: !1
@@ -37826,7 +37988,7 @@ function wP({ name: e, input: t, columns: n, source: r }) {
 	});
 }
 // src/components/PinnedBody.tsx
-function TP({ ids: e, source: t, columns: n }) {
+function qP({ ids: e, source: t, columns: n }) {
 	(0, _.useSyncExternalStore)(t.subscribe, t.snapshot, t.snapshot);
 	let r = (0, _.useRef)(null), i = gu(_u(r), n);
 	return /* @__PURE__ */ (0, V.jsx)(ou, {
@@ -37839,7 +38001,7 @@ function TP({ ids: e, source: t, columns: n }) {
 		children: e.map((e) => /* @__PURE__ */ (0, V.jsx)(NO, { entityId: e }, e))
 	});
 }
-function EP({ preset: e, entities: t, source: n, columns: r }) {
+function JP({ preset: e, entities: t, source: n, columns: r }) {
 	return /* @__PURE__ */ (0, V.jsxs)(ou, {
 		component: "section",
 		"aria-label": "Pinned",
@@ -37848,7 +38010,7 @@ function EP({ preset: e, entities: t, source: n, columns: r }) {
 			minHeight: 0,
 			overflowY: "auto"
 		},
-		children: [e ? /* @__PURE__ */ (0, V.jsx)(wP, { ...e }) : null, t && t.length > 0 ? /* @__PURE__ */ (0, V.jsx)(TP, {
+		children: [e ? /* @__PURE__ */ (0, V.jsx)(KP, { ...e }) : null, t && t.length > 0 ? /* @__PURE__ */ (0, V.jsx)(qP, {
 			ids: t,
 			source: n,
 			columns: r
@@ -37856,16 +38018,16 @@ function EP({ preset: e, entities: t, source: n, columns: r }) {
 	});
 }
 // src/components/CardApp.tsx
-var DP = () => {
+var YP = () => {
 	try {
 		return globalThis.sessionStorage;
 	} catch {
 		return;
 	}
-}, OP = {
+}, XP = {
 	subscribe: () => () => void 0,
 	snapshot: () => null
-}, kP = {
+}, ZP = {
 	flex: "none",
 	px: 2,
 	pt: 1.5,
@@ -37878,10 +38040,10 @@ var DP = () => {
 	lineHeight: 1.3,
 	color: "var(--ha-card-header-color, var(--primary-text-color, inherit))"
 };
-function AP({ title: e, suggestions: t, preset: n, pinnedEntities: r, mode: i = "search", domains: a, query: o, limit: s, source: c = OP, results: l = "dropdown", showHeadings: u = !1, controlFirst: d = !0, askRender: f = "direct", excludeDomains: p, excludeEntities: m, storageKey: h = "default", shell: g, columns: v, recentQueries: y, assistAgent: b, askRoute: x }) {
-	let S = (0, _.useRef)(null), C = (_u(S) ?? 320) < 320, [w, T] = (0, _.useState)(() => xu(DP(), h, i)), E = (e) => {
-		T(e), Su(DP(), h, e);
-	}, D = n !== void 0 || (r?.length ?? 0) > 0 ? /* @__PURE__ */ (0, V.jsx)(EP, {
+function QP({ title: e, suggestions: t, preset: n, pinnedEntities: r, mode: i = "search", domains: a, query: o, limit: s, source: c = XP, results: l = "dropdown", showHeadings: u = !1, controlFirst: d = !0, askRender: f = "direct", excludeDomains: p, excludeEntities: m, storageKey: h = "default", shell: g, columns: v, recentQueries: y, assistAgent: b, askRoute: x }) {
+	let S = (0, _.useRef)(null), C = (_u(S) ?? 320) < 320, [w, T] = (0, _.useState)(() => xu(YP(), h, i)), E = (e) => {
+		T(e), Su(YP(), h, e);
+	}, D = n !== void 0 || (r?.length ?? 0) > 0 ? /* @__PURE__ */ (0, V.jsx)(JP, {
 		preset: n,
 		entities: r,
 		source: c,
@@ -37898,9 +38060,9 @@ function AP({ title: e, suggestions: t, preset: n, pinnedEntities: r, mode: i = 
 			variant: "h6",
 			component: "h2",
 			noWrap: !0,
-			sx: kP,
+			sx: ZP,
 			children: e
-		}) : null, /* @__PURE__ */ (0, V.jsx)(yP, {
+		}) : null, /* @__PURE__ */ (0, V.jsx)(VP, {
 			source: c,
 			mode: w,
 			onMode: E,
@@ -37930,8 +38092,8 @@ function AP({ title: e, suggestions: t, preset: n, pinnedEntities: r, mode: i = 
 	}) : g?.pinned ? /* @__PURE__ */ (0, V.jsx)(Sk, { children: k }) : k;
 }
 // src/card/haTheme.ts
-var jP = 4.5;
-function MP(e) {
+var $P = 4.5;
+function eF(e) {
 	let t = e.trim().toLowerCase(), n = /^#([0-9a-f]{3}|[0-9a-f]{6})$/.exec(t);
 	if (n) {
 		let e = n[1] ?? "";
@@ -37944,8 +38106,8 @@ function MP(e) {
 		r[3]
 	].map((e) => Math.min(255, Number(e))).map((e) => e.toString(16).padStart(2, "0")).join("")}` : null;
 }
-function NP(e, t) {
-	let n = (t) => MP(e(t)), r = n("--card-background-color"), i = r ?? t, a = (e) => e && NC(e, i) >= jP ? e : void 0, o = /^(\d+(?:\.\d+)?)px$/.exec(e("--ha-card-border-radius").trim());
+function tF(e, t) {
+	let n = (t) => eF(e(t)), r = n("--card-background-color"), i = r ?? t, a = (e) => e && NC(e, i) >= $P ? e : void 0, o = /^(\d+(?:\.\d+)?)px$/.exec(e("--ha-card-border-radius").trim());
 	return {
 		...r ? { paper: r } : {},
 		...a(n("--primary-color")) ? { primary: a(n("--primary-color")) } : {},
@@ -37955,7 +38117,7 @@ function NP(e, t) {
 		...o ? { radius: Math.min(24, Number(o[1])) } : {}
 	};
 }
-function PP(e) {
+function nF(e) {
 	let t = kC(e.mode, e.reducedMotion), n = e.palette, r = e.portalContainer ?? void 0;
 	return sc(t, {
 		palette: {
@@ -37977,15 +38139,15 @@ function PP(e) {
 	});
 }
 // src/card/CardRoot.tsx
-function FP(e, t) {
+function rF(e, t) {
 	return (0, _.useSyncExternalStore)(e.subscribe, () => t(e.snapshot()), () => t(null));
 }
-function IP(e) {
-	let t = FP(e.store, (e) => e?.themes?.darkMode), n = FP(e.store, (e) => e?.themes?.theme ?? ""), r = iu("(prefers-color-scheme: dark)", { defaultMatches: !0 }), i = iu("(prefers-reduced-motion: reduce)"), a = t ?? r ? "dark" : "light", o = (0, _.useMemo)(() => NP((t) => getComputedStyle(e.styleSource).getPropertyValue(t), kC(a).palette.background.paper), [
+function iF(e) {
+	let t = rF(e.store, (e) => e?.themes?.darkMode), n = rF(e.store, (e) => e?.themes?.theme ?? ""), r = iu("(prefers-color-scheme: dark)", { defaultMatches: !0 }), i = iu("(prefers-reduced-motion: reduce)"), a = t ?? r ? "dark" : "light", o = (0, _.useMemo)(() => tF((t) => getComputedStyle(e.styleSource).getPropertyValue(t), kC(a).palette.background.paper), [
 		a,
 		n,
 		e.styleSource
-	]), s = (0, _.useMemo)(() => PP({
+	]), s = (0, _.useMemo)(() => nF({
 		mode: a,
 		reducedMotion: i,
 		palette: o,
@@ -38019,7 +38181,7 @@ function IP(e) {
 									pins: e.card.cards,
 									calendarCard: e.card.calendarCard
 								},
-								children: /* @__PURE__ */ (0, V.jsx)(AP, { ...e.card })
+								children: /* @__PURE__ */ (0, V.jsx)(QP, { ...e.card })
 							})
 						})
 					})
@@ -38028,7 +38190,7 @@ function IP(e) {
 		})
 	});
 }
-var LP = 2e3, RP = ["dropdown", "inline"], zP = ["inline", "bottom-right"], BP = ["direct", "model"], VP = ["search", "ask"], HP = /^[a-z0-9_]+\.[a-z0-9_]+$/, UP = /* @__PURE__ */ new Set([
+var aF = 2e3, oF = ["dropdown", "inline"], sF = ["inline", "bottom-right"], cF = ["direct", "model"], lF = ["search", "ask"], uF = /^[a-z0-9_]+\.[a-z0-9_]+$/, dF = /* @__PURE__ */ new Set([
 	"type",
 	"grid_options",
 	"layout_options",
@@ -38038,55 +38200,55 @@ var LP = 2e3, RP = ["dropdown", "inline"], zP = ["inline", "bottom-right"], BP =
 	"row_span",
 	"card_mod",
 	"card_type"
-]), WP = /^[a-z][a-z0-9_]{0,39}$/, GP = /* @__PURE__ */ new Set(/* @__PURE__ */ "mode.domains.query.preset.title.height.suggestions.area.entities.name.group_by_area.columns.limit.results.cards.exclude_domains.exclude_entities.pinned_entities.calendar_card.recent_queries.assist_agent.ask_route.show_headings.control_first.include_hidden.ask_render.chip.chip_label.close_after.position.offset_bottom.offset_right".split(".")), KP = (e) => {
+]), fF = /^[a-z][a-z0-9_]{0,39}$/, pF = /* @__PURE__ */ new Set(/* @__PURE__ */ "mode.domains.query.preset.title.height.suggestions.area.entities.name.group_by_area.columns.limit.results.cards.exclude_domains.exclude_entities.pinned_entities.calendar_card.recent_queries.assist_agent.ask_route.show_headings.control_first.include_hidden.ask_render.chip.chip_label.close_after.position.offset_bottom.offset_right".split(".")), mF = (e) => {
 	throw Error(`generative-dash-card: ${e}`);
-}, qP = /^(?:default|conversation\.[a-z0-9_]{1,80})$/;
-function JP(e) {
-	if (e != null && e !== "") return typeof e != "string" || !qP.test(e) ? KP("assist_agent must be default or a conversation agent id like conversation.home_assistant") : e;
+}, hF = /^(?:default|conversation\.[a-z0-9_]{1,80})$/;
+function gF(e) {
+	if (e != null && e !== "") return typeof e != "string" || !hF.test(e) ? mF("assist_agent must be default or a conversation agent id like conversation.home_assistant") : e;
 }
-var YP = (e, t, n) => typeof e == "number" && Number.isInteger(e) && e >= t && e <= n, XP = (e, t, n) => {
-	if (e !== void 0) return (typeof e != "string" || e.length > n) && KP(`${t} must be a string of at most ${n} characters`), e;
-}, ZP = 200;
-function QP(e, t = "entities", n = 50) {
-	if (e !== void 0) return Array.isArray(e) && e.length <= n && e.every((e) => typeof e == "string" && e.length <= 120 && HP.test(e)) || KP(`${t} must be a list of at most ${n} entity ids like light.lamp`), [...e];
+var _F = (e, t, n) => typeof e == "number" && Number.isInteger(e) && e >= t && e <= n, vF = (e, t, n) => {
+	if (e !== void 0) return (typeof e != "string" || e.length > n) && mF(`${t} must be a string of at most ${n} characters`), e;
+}, yF = 200;
+function bF(e, t = "entities", n = 50) {
+	if (e !== void 0) return Array.isArray(e) && e.length <= n && e.every((e) => typeof e == "string" && e.length <= 120 && uF.test(e)) || mF(`${t} must be a list of at most ${n} entity ids like light.lamp`), [...e];
 }
-function $P(e, t = "domains") {
-	if (e !== void 0) return Array.isArray(e) && e.length <= 12 && e.every((e) => typeof e == "string" && WP.test(e)) || KP(`${t} must be a list of at most 12 domain names like light`), [...e];
+function xF(e, t = "domains") {
+	if (e !== void 0) return Array.isArray(e) && e.length <= 12 && e.every((e) => typeof e == "string" && fF.test(e)) || mF(`${t} must be a list of at most 12 domain names like light`), [...e];
 }
-function eF(e) {
-	if (typeof e != "object" || !e || Array.isArray(e)) return KP("config must be an object");
+function SF(e) {
+	if (typeof e != "object" || !e || Array.isArray(e)) return mF("config must be an object");
 	let t = e;
 	for (let e of Object.keys(t)) {
-		if (GP.has(e) || UP.has(e)) continue;
-		let t = Math.max(2, Math.floor(e.length * .25)), n = [...GP].find((n) => e.length >= 4 && pt(e, n, t) <= t);
-		n && KP(`unknown option "${e}" (did you mean "${n}"?)`);
+		if (pF.has(e) || dF.has(e)) continue;
+		let t = Math.max(2, Math.floor(e.length * .25)), n = [...pF].find((n) => e.length >= 4 && pt(e, n, t) <= t);
+		n && mF(`unknown option "${e}" (did you mean "${n}"?)`);
 	}
 	let n = t.preset;
-	n === void 0 || typeof n == "string" && bP.includes(n) || KP(`preset must be one of ${bP.join(", ")}`);
+	n === void 0 || typeof n == "string" && HP.includes(n) || mF(`preset must be one of ${HP.join(", ")}`);
 	let r = t.mode ?? (n === "ask" ? "ask" : "search");
-	typeof r == "string" && VP.includes(r) || KP(`mode must be one of ${VP.join(", ")}`);
-	let i = n === void 0 || n === "ask" ? void 0 : n, a = $P(t.domains), o = XP(t.query, "query", 80), s = XP(t.title, "title", 60), c = t.height;
-	c !== void 0 && (typeof c != "number" || !Number.isFinite(c) || c < 120 || c > 2e3) && KP(`height must be a number between 120 and ${LP}`);
+	typeof r == "string" && lF.includes(r) || mF(`mode must be one of ${lF.join(", ")}`);
+	let i = n === void 0 || n === "ask" ? void 0 : n, a = xF(t.domains), o = vF(t.query, "query", 80), s = vF(t.title, "title", 60), c = t.height;
+	c !== void 0 && (typeof c != "number" || !Number.isFinite(c) || c < 120 || c > 2e3) && mF(`height must be a number between 120 and ${aF}`);
 	let l = t.suggestions;
-	l !== void 0 && (Array.isArray(l) && l.length <= 6 && l.every((e) => typeof e == "string" && e.length <= 80) || KP("suggestions must be a list of at most 6 strings of at most 80 characters"));
+	l !== void 0 && (Array.isArray(l) && l.length <= 6 && l.every((e) => typeof e == "string" && e.length <= 80) || mF("suggestions must be a list of at most 6 strings of at most 80 characters"));
 	let u = t.group_by_area;
-	u !== void 0 && typeof u != "boolean" && KP("group_by_area must be true or false"), t.columns !== void 0 && !YP(t.columns, 1, 6) && KP("columns must be an integer between 1 and 6"), t.show_headings !== void 0 && typeof t.show_headings != "boolean" && KP("show_headings must be true or false"), t.control_first !== void 0 && typeof t.control_first != "boolean" && KP("control_first must be true or false"), t.include_hidden !== void 0 && typeof t.include_hidden != "boolean" && KP("include_hidden must be true or false"), t.chip !== void 0 && typeof t.chip != "boolean" && KP("chip must be true or false");
-	let d = XP(t.chip_label, "chip_label", 20), f = t.close_after ?? 2;
-	(typeof f != "number" || !Number.isFinite(f) || f < 0 || f > 60) && KP("close_after must be a number of minutes between 0 and 60");
+	u !== void 0 && typeof u != "boolean" && mF("group_by_area must be true or false"), t.columns !== void 0 && !_F(t.columns, 1, 6) && mF("columns must be an integer between 1 and 6"), t.show_headings !== void 0 && typeof t.show_headings != "boolean" && mF("show_headings must be true or false"), t.control_first !== void 0 && typeof t.control_first != "boolean" && mF("control_first must be true or false"), t.include_hidden !== void 0 && typeof t.include_hidden != "boolean" && mF("include_hidden must be true or false"), t.chip !== void 0 && typeof t.chip != "boolean" && mF("chip must be true or false");
+	let d = vF(t.chip_label, "chip_label", 20), f = t.close_after ?? 2;
+	(typeof f != "number" || !Number.isFinite(f) || f < 0 || f > 60) && mF("close_after must be a number of minutes between 0 and 60");
 	let p = t.position ?? "inline";
-	typeof p == "string" && zP.includes(p) || KP(`position must be one of ${zP.join(", ")}`);
+	typeof p == "string" && sF.includes(p) || mF(`position must be one of ${sF.join(", ")}`);
 	let m = (e, t) => {
-		if (e !== void 0) return (typeof e != "number" || !Number.isFinite(e) || e < 0 || e > 400) && KP(`${t} must be a number of pixels between 0 and 400`), e;
+		if (e !== void 0) return (typeof e != "number" || !Number.isFinite(e) || e < 0 || e > 400) && mF(`${t} must be a number of pixels between 0 and 400`), e;
 	}, h = m(t.offset_bottom, "offset_bottom"), g = m(t.offset_right, "offset_right"), _ = t.recent_queries ?? 6;
-	YP(_, 0, 12) || KP("recent_queries must be an integer between 0 and 12");
-	let v = JP(t.assist_agent), y = t.ask_route ?? "auto";
-	typeof y == "string" && tP.includes(y) || KP(`ask_route must be one of ${tP.join(", ")}`), y === "assist" && v === void 0 && KP("ask_route assist needs assist_agent (default or a conversation.* entity id)");
+	_F(_, 0, 12) || mF("recent_queries must be an integer between 0 and 12");
+	let v = gF(t.assist_agent), y = t.ask_route ?? "auto";
+	typeof y == "string" && sP.includes(y) || mF(`ask_route must be one of ${sP.join(", ")}`), y === "assist" && v === void 0 && mF("ask_route assist needs assist_agent (default or a conversation.* entity id)");
 	let b = t.ask_render ?? "direct";
-	typeof b == "string" && BP.includes(b) || KP(`ask_render must be one of ${BP.join(", ")}`);
+	typeof b == "string" && cF.includes(b) || mF(`ask_render must be one of ${cF.join(", ")}`);
 	let x = t.results ?? "dropdown";
-	typeof x == "string" && RP.includes(x) || KP(`results must be one of ${RP.join(", ")}`);
+	typeof x == "string" && oF.includes(x) || mF(`results must be one of ${oF.join(", ")}`);
 	let S = t.limit ?? (i === void 0 ? 24 : 50);
-	return YP(S, 1, 100) || KP("limit must be an integer between 1 and 100"), {
+	return _F(S, 1, 100) || mF("limit must be an integer between 1 and 100"), {
 		mode: r,
 		preset: i,
 		domains: a,
@@ -38094,9 +38256,9 @@ function eF(e) {
 		title: s,
 		height: c,
 		suggestions: l,
-		area: XP(t.area, "area", 60),
-		entities: QP(t.entities),
-		name: XP(t.name, "name", 80),
+		area: vF(t.area, "area", 60),
+		entities: bF(t.entities),
+		name: vF(t.name, "name", 80),
 		groupByArea: u,
 		columns: t.columns,
 		limit: S,
@@ -38106,8 +38268,8 @@ function eF(e) {
 		recentQueries: _,
 		assistAgent: v,
 		askRoute: y,
-		excludeDomains: $P(t.exclude_domains, "exclude_domains"),
-		excludeEntities: QP(t.exclude_entities, "exclude_entities", ZP),
+		excludeDomains: xF(t.exclude_domains, "exclude_domains"),
+		excludeEntities: bF(t.exclude_entities, "exclude_entities", yF),
 		showHeadings: t.show_headings === !0,
 		controlFirst: t.control_first !== !1,
 		includeHidden: t.include_hidden === !0,
@@ -38118,30 +38280,30 @@ function eF(e) {
 		position: p,
 		offsetBottom: h,
 		offsetRight: g,
-		pinnedEntities: QP(t.pinned_entities, "pinned_entities", 24)
+		pinnedEntities: bF(t.pinned_entities, "pinned_entities", 24)
 	};
 }
-var tF = (e, t = !1, n = !1) => n ? 1 : e === void 0 ? t ? 2 : 6 : Math.max(1, Math.ceil(e / 50)), nF = (e, t = !1, n = !1) => ({
+var CF = (e, t = !1, n = !1) => n ? 1 : e === void 0 ? t ? 2 : 6 : Math.max(1, Math.ceil(e / 50)), wF = (e, t = !1, n = !1) => ({
 	columns: 12,
 	min_columns: 3,
 	min_rows: 1,
 	rows: n ? 1 : e === void 0 ? t ? "auto" : 6 : Math.max(1, Math.ceil(e / 56))
-}), rF = "generative-dash-card";
-function iF(e) {
+}), TF = "generative-dash-card";
+function EF(e) {
 	let t = e.customCards ?? [];
 	t.some((e) => e.type === "generative-dash-card") || (e.customCards = [...t, {
-		type: rF,
+		type: TF,
 		name: "Generative Dash",
 		description: "Search your entities, get the right card for each result",
 		preview: !1
 	}]);
 }
 // src/card/DomainCardsPanel.ts
-var aF = "__custom__", oF = /^custom:[a-z0-9][a-z0-9_-]*$/, sF = (e, t = {}, ...n) => {
+var DF = "__custom__", OF = /^custom:[a-z0-9][a-z0-9_-]*$/, kF = (e, t = {}, ...n) => {
 	let r = Object.assign(document.createElement(e), t);
 	return r.append(...n), r;
 };
-function cF(e) {
+function AF(e) {
 	return typeof e != "object" || !e ? {} : Object.keys(e).reduce((e, t) => {
 		let n = t.split(".")[0] ?? "";
 		return n ? {
@@ -38150,32 +38312,32 @@ function cF(e) {
 		} : e;
 	}, {});
 }
-var lF = (e, t) => {
+var jF = (e, t) => {
 	let n = e && Object.hasOwn(e, t) ? e[t] : void 0;
 	return n === void 0 ? void 0 : typeof n == "string" ? n : String(n.type);
 };
-function uF(e, t, n, r) {
-	let i = lF(r.cards, e), a = i !== void 0 && !MD.includes(i), o = sF("li", { className: i ? "row override" : "row" });
+function MF(e, t, n, r) {
+	let i = jF(r.cards, e), a = i !== void 0 && !MD.includes(i), o = kF("li", { className: i ? "row override" : "row" });
 	o.dataset.domain = e, o.style.cssText = `display:grid;gap:4px;padding:8px 0;border-bottom:1px solid var(--divider-color,#ccc);${i ? "border-left:3px solid var(--primary-color,#03a9f4);padding-left:8px;" : ""}`;
-	let s = sF("select", { ariaLabel: `Card for ${t}` });
-	s.append(sF("option", {
+	let s = kF("select", { ariaLabel: `Card for ${t}` });
+	s.append(kF("option", {
 		value: "",
 		textContent: "Default"
-	}), ...MD.map((e) => sF("option", {
+	}), ...MD.map((e) => kF("option", {
 		value: e,
 		textContent: e
-	})), sF("option", {
-		value: aF,
+	})), kF("option", {
+		value: DF,
 		textContent: "custom:..."
-	})), s.value = i === void 0 ? "" : a ? aF : i;
-	let c = sF("input", {
+	})), s.value = i === void 0 ? "" : a ? DF : i;
+	let c = kF("input", {
 		type: "text",
 		value: a ? i ?? "" : "",
 		placeholder: "custom:my-card",
 		ariaLabel: `Custom card for ${t}`
 	});
-	c.style.display = s.value === aF ? "" : "none";
-	let l = sF("button", {
+	c.style.display = s.value === DF ? "" : "none";
+	let l = kF("button", {
 		type: "button",
 		textContent: "Reset",
 		ariaLabel: `Reset ${t} to default`,
@@ -38188,27 +38350,27 @@ function uF(e, t, n, r) {
 		r.onChange(Object.keys(i).length > 0 ? i : void 0);
 	};
 	s.addEventListener("change", () => {
-		s.value === aF ? (c.style.display = "", c.focus()) : u(s.value === "" ? void 0 : s.value);
+		s.value === DF ? (c.style.display = "", c.focus()) : u(s.value === "" ? void 0 : s.value);
 	}), c.addEventListener("change", () => {
 		let e = c.value.trim();
-		c.setAttribute("aria-invalid", String(!oF.test(e))), oF.test(e) && u(e);
+		c.setAttribute("aria-invalid", String(!OF.test(e))), OF.test(e) && u(e);
 	}), l.addEventListener("click", () => u(void 0));
-	let d = sF("div", {}, sF("strong", { textContent: t }), ` (${n} ${n === 1 ? "entity" : "entities"})`);
-	return o.append(d, sF("div", {
+	let d = kF("div", {}, kF("strong", { textContent: t }), ` (${n} ${n === 1 ? "entity" : "entities"})`);
+	return o.append(d, kF("div", {
 		className: "summary",
 		textContent: `Default: ${kD(e)}`
-	}), sF("div", {}, s, c, l)), o;
+	}), kF("div", {}, s, c, l)), o;
 }
-function dF(e) {
-	let t = [.../* @__PURE__ */ new Set([...Object.keys(e.counts), ...TD.map((e) => e.domain).filter((t) => lF(e.cards, t) !== void 0)])], n = [...t].sort((t, n) => Number(lF(e.cards, n) !== void 0) - Number(lF(e.cards, t) !== void 0) || (e.counts[n] ?? 0) - (e.counts[t] ?? 0) || t.localeCompare(n)), r = TD.map((e) => e.domain).filter((e) => !t.includes(e)), i = (e) => DD(e)?.label ?? e, a = sF("ul", { className: "domain-list" });
-	a.style.cssText = "list-style:none;margin:0;padding:0", a.append(...n.map((t) => uF(t, i(t), e.counts[t] ?? 0, e)));
-	let o = sF("details", { className: "other-domains" }, sF("summary", { textContent: "Other domains" })), s = sF("ul", {});
-	s.style.cssText = a.style.cssText, s.append(...r.map((t) => uF(t, i(t), 0, e))), o.append(s);
-	let c = sF("section", { className: "domain-cards" }, sF("h3", { textContent: "Domain cards" }), sF("p", { textContent: "The card each domain gets. Pick another card type to override it; Reset restores the default." }), a, o);
+function NF(e) {
+	let t = [.../* @__PURE__ */ new Set([...Object.keys(e.counts), ...TD.map((e) => e.domain).filter((t) => jF(e.cards, t) !== void 0)])], n = [...t].sort((t, n) => Number(jF(e.cards, n) !== void 0) - Number(jF(e.cards, t) !== void 0) || (e.counts[n] ?? 0) - (e.counts[t] ?? 0) || t.localeCompare(n)), r = TD.map((e) => e.domain).filter((e) => !t.includes(e)), i = (e) => DD(e)?.label ?? e, a = kF("ul", { className: "domain-list" });
+	a.style.cssText = "list-style:none;margin:0;padding:0", a.append(...n.map((t) => MF(t, i(t), e.counts[t] ?? 0, e)));
+	let o = kF("details", { className: "other-domains" }, kF("summary", { textContent: "Other domains" })), s = kF("ul", {});
+	s.style.cssText = a.style.cssText, s.append(...r.map((t) => MF(t, i(t), 0, e))), o.append(s);
+	let c = kF("section", { className: "domain-cards" }, kF("h3", { textContent: "Domain cards" }), kF("p", { textContent: "The card each domain gets. Pick another card type to override it; Reset restores the default." }), a, o);
 	return c.setAttribute("aria-label", "Domain cards"), c;
 }
 // src/card/CardEditor.ts
-var fF = "generative-dash-card-editor", pF = {
+var PF = "generative-dash-card-editor", FF = {
 	assist_agent: "Assist agent (Ask sends commands and questions to it)",
 	ask_route: "Where Ask sends requests",
 	mode: "Default mode",
@@ -38239,20 +38401,20 @@ var fF = "generative-dash-card-editor", pF = {
 	control_first: "Controls before status readouts",
 	include_hidden: "Include config, diagnostic and hidden entities",
 	ask_render: "Ask AI answer"
-}, mF = (e) => Object.keys(e?.states ?? {}).filter((e) => e.startsWith("conversation.")).sort(), hF = {
+}, IF = (e) => Object.keys(e?.states ?? {}).filter((e) => e.startsWith("conversation.")).sort(), LF = {
 	auto: "Automatic (classify each request)",
 	assist: "Always Assist",
 	ask: "Always Ask AI"
-}, gF = {
+}, RF = {
 	search: "Search (offline)",
 	ask: "Ask AI (needs a provider key)"
-}, _F = {
+}, zF = {
 	light: "Lights",
 	switch: "Switches",
 	climate: "Climate",
 	lock: "Locks",
 	sensor: "Sensors"
-}, vF = [
+}, BF = [
 	"light",
 	"switch",
 	"input_boolean",
@@ -38270,17 +38432,17 @@ var fF = "generative-dash-card-editor", pF = {
 	"binary_sensor",
 	"person",
 	"automation"
-], yF = {
+], VF = {
 	direct: "Direct: cards from the plan (one model call)",
 	model: "Model: the AI also writes the answer (two calls)"
-}, bF = {
+}, HF = {
 	dropdown: "Dropdown under the search bar",
 	inline: "Inline in the card"
-}, xF = {
+}, UF = {
 	inline: "In the layout",
 	"bottom-right": "Pinned at the bottom right (above the navbar)"
 };
-function SF(e) {
+function WF(e) {
 	return typeof e != "object" || !e ? [] : Object.entries(e).map(([e, t]) => {
 		if (typeof t == "string") return {
 			key: e,
@@ -38297,7 +38459,7 @@ function SF(e) {
 		};
 	});
 }
-function CF(e) {
+function GF(e) {
 	if (!Array.isArray(e)) return;
 	let t = e.flatMap((e) => {
 		let t = typeof e?.key == "string" ? e.key.trim() : "", n = typeof e?.type == "string" ? e.type.trim() : "";
@@ -38311,12 +38473,12 @@ function CF(e) {
 	});
 	return t.length > 0 ? Object.fromEntries(t) : void 0;
 }
-var wF = (e, t) => ({ number: {
+var KF = (e, t) => ({ number: {
 	min: e,
 	max: t,
 	mode: "box"
 } });
-function TF(e, t = []) {
+function qF(e, t = []) {
 	let n = [{
 		name: "preset",
 		selector: { select: {
@@ -38324,9 +38486,9 @@ function TF(e, t = []) {
 			options: [{
 				value: "",
 				label: "None (search)"
-			}, ...bP.filter((e) => e !== "ask").map((e) => ({
+			}, ...HP.filter((e) => e !== "ask").map((e) => ({
 				value: e,
-				label: _F[e] ?? e
+				label: zF[e] ?? e
 			}))]
 		} }
 	}];
@@ -38337,7 +38499,7 @@ function TF(e, t = []) {
 		name: "entities",
 		selector: { entity: {
 			multiple: !0,
-			filter: [{ domain: [...xP[e].domains] }]
+			filter: [{ domain: [...UP[e].domains] }]
 		} }
 	}, {
 		name: "name",
@@ -38347,7 +38509,7 @@ function TF(e, t = []) {
 		selector: { boolean: {} }
 	}, {
 		name: "columns",
-		selector: wF(1, 6)
+		selector: KF(1, 6)
 	});
 	let r = {
 		name: "pinned_cards",
@@ -38381,11 +38543,11 @@ function TF(e, t = []) {
 	}, a = [
 		...e ? [] : [{
 			name: "columns",
-			selector: wF(1, 6)
+			selector: KF(1, 6)
 		}],
 		{
 			name: "recent_queries",
-			selector: wF(0, 12)
+			selector: KF(0, 12)
 		},
 		{
 			name: "chip_label",
@@ -38393,19 +38555,19 @@ function TF(e, t = []) {
 		},
 		{
 			name: "offset_bottom",
-			selector: wF(0, 400)
+			selector: KF(0, 400)
 		},
 		{
 			name: "offset_right",
-			selector: wF(0, 400)
+			selector: KF(0, 400)
 		},
 		{
 			name: "ask_render",
 			selector: { select: {
 				mode: "dropdown",
-				options: BP.map((e) => ({
+				options: cF.map((e) => ({
 					value: e,
-					label: yF[e]
+					label: VF[e]
 				}))
 			} }
 		},
@@ -38427,7 +38589,7 @@ function TF(e, t = []) {
 				multiple: !0,
 				custom_value: !0,
 				mode: "dropdown",
-				options: vF
+				options: BF
 			} }
 		},
 		{
@@ -38440,9 +38602,9 @@ function TF(e, t = []) {
 			name: "mode",
 			selector: { select: {
 				mode: "dropdown",
-				options: VP.map((e) => ({
+				options: lF.map((e) => ({
 					value: e,
-					label: gF[e]
+					label: RF[e]
 				}))
 			} }
 		},
@@ -38464,9 +38626,9 @@ function TF(e, t = []) {
 			name: "ask_route",
 			selector: { select: {
 				mode: "dropdown",
-				options: tP.map((e) => ({
+				options: sP.map((e) => ({
 					value: e,
-					label: hF[e]
+					label: LF[e]
 				}))
 			} }
 		},
@@ -38476,7 +38638,7 @@ function TF(e, t = []) {
 				multiple: !0,
 				custom_value: !0,
 				mode: "dropdown",
-				options: vF
+				options: BF
 			} }
 		},
 		{
@@ -38485,7 +38647,7 @@ function TF(e, t = []) {
 		},
 		{
 			name: "limit",
-			selector: wF(1, 100)
+			selector: KF(1, 100)
 		},
 		{
 			name: "title",
@@ -38493,15 +38655,15 @@ function TF(e, t = []) {
 		},
 		{
 			name: "height",
-			selector: wF(120, LP)
+			selector: KF(120, aF)
 		},
 		{
 			name: "results",
 			selector: { select: {
 				mode: "dropdown",
-				options: RP.map((e) => ({
+				options: oF.map((e) => ({
 					value: e,
-					label: bF[e]
+					label: HF[e]
 				}))
 			} }
 		},
@@ -38513,9 +38675,9 @@ function TF(e, t = []) {
 			name: "position",
 			selector: { select: {
 				mode: "dropdown",
-				options: zP.map((e) => ({
+				options: sF.map((e) => ({
 					value: e,
-					label: xF[e]
+					label: UF[e]
 				}))
 			} }
 		},
@@ -38541,14 +38703,14 @@ function TF(e, t = []) {
 		}
 	];
 }
-var EF = (e) => e == null || e === "" || Array.isArray(e) && e.length === 0;
-function DF(e, t) {
+var JF = (e) => e == null || e === "" || Array.isArray(e) && e.length === 0;
+function YF(e, t) {
 	return Object.fromEntries(Object.entries({
 		...e,
 		...t
-	}).filter(([, e]) => !EF(e)));
+	}).filter(([, e]) => !JF(e)));
 }
-var OF = class extends HTMLElement {
+var XF = class extends HTMLElement {
 	#e = {};
 	#t = null;
 	#n = null;
@@ -38574,19 +38736,19 @@ var OF = class extends HTMLElement {
 			return;
 		}
 		let e = this.#n ?? this.#c(), t = this.#e.preset;
-		e.hass = this.#t, e.schema = TF(typeof t == "string" && t !== "ask" && bP.includes(t) ? t : void 0, mF(this.#t)), e.data = {
+		e.hass = this.#t, e.schema = qF(typeof t == "string" && t !== "ask" && HP.includes(t) ? t : void 0, IF(this.#t)), e.data = {
 			mode: "search",
 			results: "dropdown",
 			...this.#e,
-			pinned_cards: SF(this.#e.cards)
-		}, e.computeLabel = (e) => pF[e.name] ?? e.name, e.isConnected || this.replaceChildren(e), this.#o(!0);
+			pinned_cards: WF(this.#e.cards)
+		}, e.computeLabel = (e) => FF[e.name] ?? e.name, e.isConnected || this.replaceChildren(e), this.#o(!0);
 	}
 	#o(e = !1) {
 		if (!this.isConnected) return;
-		let t = cF(this.#t?.states), n = this.#e.cards, r = JSON.stringify([t, n]);
+		let t = AF(this.#t?.states), n = this.#e.cards, r = JSON.stringify([t, n]);
 		if (!e && r === this.#i && this.#r?.isConnected) return;
 		this.#i = r;
-		let i = (this.#r?.querySelector(":focus"))?.closest("[data-domain]")?.dataset.domain, a = dF({
+		let i = (this.#r?.querySelector(":focus"))?.closest("[data-domain]")?.dataset.domain, a = NF({
 			counts: t,
 			cards: n,
 			onChange: (e) => this.#s(e)
@@ -38594,7 +38756,7 @@ var OF = class extends HTMLElement {
 		this.#r?.isConnected ? this.#r.replaceWith(a) : this.append(a), this.#r = a, i && a.querySelector(`[data-domain="${i}"] select`)?.focus();
 	}
 	#s(e) {
-		this.#e = DF({
+		this.#e = YF({
 			...this.#e,
 			cards: void 0
 		}, e === void 0 ? {} : { cards: e }), this.dispatchEvent(new CustomEvent("config-changed", {
@@ -38610,12 +38772,12 @@ var OF = class extends HTMLElement {
 			let t = e.detail?.value;
 			if (!t) return;
 			let { pinned_cards: n, ...r } = t, i = Object.fromEntries(Object.entries(this.#e).filter(([e]) => e !== "cards" || n === void 0));
-			this.#e = DF(n === void 0 ? i : {
+			this.#e = YF(n === void 0 ? i : {
 				...i,
 				cards: void 0
 			}, {
 				...r,
-				...n === void 0 ? {} : { cards: CF(n) }
+				...n === void 0 ? {} : { cards: GF(n) }
 			}), this.dispatchEvent(new CustomEvent("config-changed", {
 				detail: { config: this.#e },
 				bubbles: !0,
@@ -38624,16 +38786,16 @@ var OF = class extends HTMLElement {
 		}), this.#n = e, e;
 	}
 };
-function kF(e = fF) {
-	customElements.get(e) || customElements.define(e, OF);
+function ZF(e = PF) {
+	customElements.get(e) || customElements.define(e, XF);
 }
 // src/card/CardElement.ts
-var AF = rF, jF = ":host{display:block;height:100%;min-height:0}*,*::before,*::after{box-sizing:inherit}#card{box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;height:var(--genui-card-height,100%);min-height:var(--genui-card-min,0);background:var(--ha-card-background,var(--card-background-color,#fff));border-radius:var(--ha-card-border-radius,12px);box-shadow:var(--ha-card-box-shadow,none);border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,#e0e0e0))}#card.fill{--genui-card-min:max(96px,min-content)}#app{flex:1;min-height:0}#card.chip{height:auto;min-height:44px;background:none;border:none;box-shadow:none;overflow:visible}#card.chip #app{flex:none}:host([data-pinned]){height:0;min-height:0}#card.pinned{position:fixed;z-index:5;right:var(--genui-right,8px);bottom:var(--genui-bottom,calc(56px + env(safe-area-inset-bottom,0px)));height:auto;min-height:0;width:auto;background:none;border:none;box-shadow:none;overflow:visible;pointer-events:none}#card.pinned #app{flex:none}@media (min-width:1100px){#card.pinned{right:var(--genui-right,16px);bottom:var(--genui-bottom,16px)}}", MF = eF({}), NF = class extends HTMLElement {
+var QF = TF, $F = ":host{display:block;height:100%;min-height:0}*,*::before,*::after{box-sizing:inherit}#card{box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;height:var(--genui-card-height,100%);min-height:var(--genui-card-min,0);background:var(--ha-card-background,var(--card-background-color,#fff));border-radius:var(--ha-card-border-radius,12px);box-shadow:var(--ha-card-box-shadow,none);border:var(--ha-card-border-width,1px) solid var(--ha-card-border-color,var(--divider-color,#e0e0e0))}#card.fill{--genui-card-min:max(96px,min-content)}#app{flex:1;min-height:0}#card.chip{height:auto;min-height:44px;background:none;border:none;box-shadow:none;overflow:visible}#card.chip #app{flex:none}:host([data-pinned]){height:0;min-height:0}#card.pinned{position:fixed;z-index:5;right:var(--genui-right,8px);bottom:var(--genui-bottom,calc(56px + env(safe-area-inset-bottom,0px)));height:auto;min-height:0;width:auto;background:none;border:none;box-shadow:none;overflow:visible;pointer-events:none}#card.pinned #app{flex:none}@media (min-width:1100px){#card.pinned{right:var(--genui-right,16px);bottom:var(--genui-bottom,16px)}}", eI = SF({}), tI = class extends HTMLElement {
 	#e = zt();
 	#t = Je();
 	#n = It(() => this.#e.latest(), () => this.#i.controlFirst, () => this.#i.includeHidden);
 	#r = Rt(() => this.#e.latest());
-	#i = MF;
+	#i = eI;
 	#a = {
 		title: void 0,
 		suggestions: void 0
@@ -38648,10 +38810,10 @@ var AF = rF, jF = ":host{display:block;height:100%;min-height:0}*,*::before,*::a
 		return { title: "Search" };
 	}
 	static getConfigElement() {
-		return kF(), document.createElement(fF);
+		return ZF(), document.createElement(PF);
 	}
 	setConfig(e) {
-		this.#i = eF(e), this.#a = this.#f(this.#i), this.#h();
+		this.#i = SF(e), this.#a = this.#f(this.#i), this.#h();
 	}
 	#f(e) {
 		let { area: t, entities: n, name: r, groupByArea: i, limit: a, columns: o } = e;
@@ -38716,10 +38878,10 @@ var AF = rF, jF = ":host{display:block;height:100%;min-height:0}*,*::before,*::a
 		return this.#i.chip || this.#i.position === "bottom-right";
 	}
 	getCardSize() {
-		return tF(this.#i.height, this.#p(), this.#m());
+		return CF(this.#i.height, this.#p(), this.#m());
 	}
 	getGridOptions() {
-		return nF(this.#i.height, this.#p(), this.#m());
+		return wF(this.#i.height, this.#p(), this.#m());
 	}
 	get portalContainer() {
 		return this.#u;
@@ -38729,7 +38891,7 @@ var AF = rF, jF = ":host{display:block;height:100%;min-height:0}*,*::before,*::a
 		let e = this.#s ?? this.attachShadow({ mode: "open" });
 		this.#s = e, e.replaceChildren();
 		let t = document.createElement("style");
-		t.textContent = jF, this.#c = document.createElement("div"), this.#c.id = "card", this.#l = document.createElement("div"), this.#l.id = "app", this.#c.append(this.#l), this.#u = document.createElement("div"), this.#u.id = "portals", e.append(t, this.#c, this.#u), this.#d = Ge({
+		t.textContent = $F, this.#c = document.createElement("div"), this.#c.id = "card", this.#l = document.createElement("div"), this.#l.id = "app", this.#c.append(this.#l), this.#u = document.createElement("div"), this.#u.id = "portals", e.append(t, this.#c, this.#u), this.#d = Ge({
 			key: "genui",
 			container: e,
 			prepend: !0
@@ -38743,7 +38905,7 @@ var AF = rF, jF = ":host{display:block;height:100%;min-height:0}*,*::before,*::a
 		let e = this.#i.position === "bottom-right";
 		this.#c.classList.toggle("fill", this.#i.height === void 0 && !e && !this.#i.chip), this.#c.classList.toggle("chip", this.#i.chip), this.#c.classList.toggle("pinned", e), this.toggleAttribute("data-pinned", e);
 		for (let [e, t] of [["--genui-right", this.#i.offsetRight], ["--genui-bottom", this.#i.offsetBottom]]) t === void 0 ? this.#c.style.removeProperty(e) : this.#c.style.setProperty(e, `${t}px`);
-		this.#i.height === void 0 ? this.#c.style.removeProperty("--genui-card-height") : this.#c.style.setProperty("--genui-card-height", `${this.#i.height}px`), this.#o.render((0, _.createElement)(IP, {
+		this.#i.height === void 0 ? this.#c.style.removeProperty("--genui-card-height") : this.#c.style.setProperty("--genui-card-height", `${this.#i.height}px`), this.#o.render((0, _.createElement)(iF, {
 			store: this.#e,
 			host: this.#n,
 			api: this.#r,
@@ -38755,7 +38917,7 @@ var AF = rF, jF = ":host{display:block;height:100%;min-height:0}*,*::before,*::a
 		}));
 	}
 };
-function PF(e = AF) {
-	kF(), customElements.get(e) || customElements.define(e, NF);
+function nI(e = QF) {
+	ZF(), customElements.get(e) || customElements.define(e, tI);
 }
-PF(), iF(window);
+nI(), EF(window);
