@@ -247,6 +247,14 @@ flipping if there is no room. `position: bottom-right` also works without `chip`
 The `card-mod` wrapper is not needed. Caveat: `position: fixed` is relative to the screen unless an ancestor has a CSS
 `transform`, `filter` or `contain`, which can happen in some custom layouts.
 
+### Result columns (`columns`)
+
+Result cards (Search, Ask AI and `pinned_entities`) wrap to columns by the width of the card or popover:
+**1 column** under 320px, **2 columns** up to 720px (every card-sized popover, so 4 results wrap to **2x2**), and
+auto-fill (about 170px per card) when wider. Set `columns: 1..6` to force a fixed count whatever the width, for example
+`columns: 2` for a 2x2 Ask chip. This is separate from `grid_options.columns`, which is the card's size in the sections
+layout.
+
 ### Resizing
 In sections views drag the card's handles to any size (the card declares `min_columns: 3`, `min_rows: 1` and no maximum); in masonry
 and panel views it fills the space it gets. Omit `height` to fill the layout, or set a fixed pixel height. The layout can
