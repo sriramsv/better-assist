@@ -116,7 +116,7 @@ Switch the toggle to **Ask AI**, type a request and press Enter (or the send ico
 
 **plan_thinking (0.6.3).** Options setting `off` (default) | `on`. With `off`, plan calls to LOCAL endpoints (discovered source marked local, provider oMLX, or a private/LAN URL) send `chat_template_kwargs: {"enable_thinking": false}`, which turns a 2-15 s reasoning plan into about 0.5 s. If the provider answers HTTP 400/422 to that extra field, the call is retried once without it and the integration remembers (in memory, per endpoint) not to send it again until restart. Cloud endpoints and render calls never get it. `on` leaves the model default. The plan timeout is 45 s for local endpoints and 90 s for cloud.
 
-**Ask AI shows only the cards**: no dashboard title, room headings or summary tiles (KpiCard, gauges, grids), controllable entities first, then status ones. Set `show_headings: true` to keep the title, headings and summaries. `control_first: true` (default) orders Search and Ask AI results in four tiers: 0 devices you operate (light, switch, cover, lock, climate, media_player, fan, camera, scene...), 1 status (sensor, binary_sensor, person...), 2 helpers and plumbing (input_*, number, select, script, automation, timer...), 3 anything `unavailable` or `unknown` (always last, unless the query asks for those states). A query that names a plumbing domain ("automations", "scripts", "helpers", "settings", "timers") lifts it to tier 0 for that query. `false` restores pure relevance order but keeps the unavailable demotion.
+**Ask AI shows only the cards**: no dashboard title, room headings or summary tiles (KpiCard, gauges, grids), controllable entities first, then status ones. Set `show_headings: true` to keep the title, headings and summaries. `control_first: true` (default) orders Search and Ask AI results in four tiers: 0 devices you operate (light, switch, cover, lock, climate, media_player, fan, camera, scene...), 1 status (sensor, binary_sensor, person...), 2 helpers and plumbing (input_*, number, select, script, automation, timer...), 3 anything `unavailable` or `unknown` (always last, unless the query asks for those states). A query that names a plumbing domain ("automations", "scripts", "helpers", "settings", "timers") lifts it to tier 0 for that query. Asking for "scenes" also lifts scripts, because many houses build their scenes as scripts ("Living Room: Day Scene"). `false` restores pure relevance order but keeps the unavailable demotion.
 
 **Hidden entities (0.6.4).** Entities with an entity category (config, diagnostic) or hidden in the registry are left out of Search and Ask AI results, before ranking and before the limit. Words like `diagnostic`, `config`, `hidden` or `all entities` in the query bring them back for that query; `include_hidden: true` brings them back always.
 
@@ -163,7 +163,8 @@ with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
 | `exclude_domains` | list | none | up to 12 | Never show these domains. |
 | `exclude_entities` | list | none | up to 200 | Never show these entities. |
 | `query` | string | none | max 80 chars | Search that runs on load. |
-| `suggestions` | list | lights on, unavailable, low battery, doors open, temperature | up to 6, max 80 chars each | Chips shown before you type. |
+| `suggestions` | list | lights on, unavailable, low battery, doors open, temperature | up to 6, max 80 chars each | Chips shown before you type, until you have recent queries (see `recent_queries`). |
+| `recent_queries` | integer | 6 | 0-12 | Remember this many recent queries (Search and Ask AI keep separate lists, in this browser) and show them as chips instead of the canned `suggestions`. Each chip has an x to forget it. A search counts once its results stay on screen for 1.5 s; an Ask counts when sent. `0` turns it off and always shows `suggestions`. |
 | `title` | string | none | max 60 chars | Heading above the bar. |
 | `columns` | integer | by width | 1-6 | Fixed column count for result cards (Search, Ask AI, `pinned_entities`). By default: 1 under 320px, 2 up to 720px, auto-fill wider. |
 | `control_first` | boolean | `true` | | Order: devices, then status, then helpers, unavailable last. `false` keeps only the unavailable demotion. |
@@ -299,7 +300,7 @@ for your `calendar.*` entities instead of a tile per calendar. A period word pic
 
 | Query | View |
 | --- | --- |
-| `calendar today`, `tomorrow's agenda` | day list (`listDay`) |
+| `calendar today`, `tomorrow's agenda` | day (`dayGridDay`) |
 | `schedule`, `calendar this week`, `weekly events` | week list (`listWeek`, the default) |
 | `calendar this month`, `monthly calendar` | month grid (`dayGridMonth`) |
 
