@@ -165,6 +165,7 @@ with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
 | `query` | string | none | max 80 chars | Search that runs on load. |
 | `suggestions` | list | lights on, unavailable, low battery, doors open, temperature | up to 6, max 80 chars each | Chips shown before you type, until you have recent queries (see `recent_queries`). |
 | `assist_agent` | string | none | `default`, or a `conversation.*` agent id | Lets **Ask** hand commands and questions to this conversation agent. `default` uses Home Assistant's preferred agent. See "Ask: Assist, Ask AI and search in one box". |
+| `show_events` | boolean | `true` for a chip, else `false` | | Show what automations send as `generative_dash_show` events. See "Show things from automations". |
 | `ask_route` | string | `auto` | `auto`, `assist`, `ask` | Where Ask sends a request when `assist_agent` is set: classify each one (`auto`), or always Assist, or always Ask AI. |
 | `recent_queries` | integer | 6 | 0-12 | Remember this many recent queries (Search and Ask AI keep separate lists, in this browser) and show them as chips instead of the canned `suggestions`. Each chip has an x to forget it. A search counts once its results stay on screen for 1.5 s; an Ask counts when sent. `0` turns it off and always shows `suggestions`. |
 | `title` | string | none | max 60 chars | Heading above the bar. |
@@ -397,6 +398,62 @@ look-alike phrasing), 100% on a 12-phrase typo set** (small, so noisy). It is at
 right; the rest go to the safe search. A test also checks that none of the evaluation phrases are in the corpus. The phrases were written
 by hand for this house, so real use will differ. Tests fail if the numbers drop. To improve it, add phrases to the corpus and run
 `npm run train:intent` (rewrites `src/intent/model.json`; a test checks the committed model matches the corpus).
+
+### Show things from automations
+
+An automation (or a script, or Developer Tools) can put something on the card by firing the `generative_dash_show` event. The card
+unfolds its chip, shows it, and folds it again after `close_after` seconds. It needs no restart and no service: the card listens on
+the connection the dashboard already has. A chip listens by default; a plain card needs `show_events: true`.
+
+```yaml
+automation:
+  - alias: Doorbell
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.doorbell
+        to: "on"
+    actions:
+      - event: generative_dash_show
+        event_data:
+          title: Front door
+          message: Someone is at the front door
+          entities: [lock.front_door, camera.front_door]
+          close_after: 60
+```
+
+| Field | What it does |
+| --- | --- |
+| `message` | A line of plain text (up to 300 characters). Templates work: `"{{ trigger.to_state.name }} is open"`. |
+| `title` | A heading above it (up to 60). |
+| `entities` | Entity ids to show as cards (up to 8): a list or a comma-separated string, or `entity_id`. Ids that do not exist are dropped. A tap acts on them as usual. |
+| `status` | A phrase answered like Ask's status route: `"front door status"` shows each device's state and its cards. |
+| `query` | A search to run: `"low battery"` shows the matching cards (up to 4). |
+| `navigate` and `navigate_title` | A button to an internal path (`/lovelace-home/kitchen`); a tap goes there and folds the chip. |
+| `close_after` | Seconds until it goes away by itself, 0 to 600; `0` keeps it until dismissed. Default 30. Touching the content stops the countdown. |
+| `user` | Only for this person: a user name or id, or a list. Without it every open dashboard shows it. |
+
+At least one of `message`, `entities`, `status`, `query` or `navigate` is needed; anything else in the payload is ignored.
+
+```yaml
+      # Garage left open: show the cover, so it can be closed from the card
+      - event: generative_dash_show
+        event_data:
+          message: "The garage has been open for 10 minutes"
+          entities: [cover.garage_door]
+          close_after: 0
+      # A person's own reminder
+      - event: generative_dash_show
+        event_data: { message: "Laundry is done", user: alex, close_after: 20 }
+      # Let the card say the state itself
+      - event: generative_dash_show
+        event_data: { title: Night check, status: "front door status" }
+```
+
+Good to know: it only appears on dashboards that are open and visible (a sleeping phone shows it when it wakes), and only on views that
+include the card (the Ask chip is on every view). Text is shown as plain text, never as HTML; paths must be internal; and the card only
+**shows** things: nothing is changed unless someone taps a card. A newer event replaces an older one, and a message arriving while you are
+using the bar replaces what was on screen (typing, the clear button, Escape or the x dismiss it). To try it, open Developer Tools,
+Events, fire `generative_dash_show` with `{"message": "Hello", "entities": ["light.some_light"]}`.
 
 ### Result columns (`columns`)
 
