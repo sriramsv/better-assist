@@ -323,6 +323,25 @@ If the custom card is not installed, the built-in calendar is shown with a warni
 apply to single calendar tiles (for example in a plain `calendar` entity search with no period word, which this does not
 change). Ask AI answers do not use this yet.
 
+### Go to dashboards and views
+
+Type or ask where to go and the card shows buttons that navigate inside Home Assistant (no page reload). Nothing is
+configured or hard-coded: the places are read from HA when you start typing, then cached for 5 minutes.
+
+- **Sidebar panels** (History, Logbook, Settings, your own panels) with the same names the sidebar shows.
+- **Views of every dashboard you can read**, including subviews (per-room pages that a dashboard links to). Views hidden with
+  `visible:` (or restricted to other users) are left out. A dashboard that cannot be read is skipped quietly.
+
+| You type | Result |
+| --- | --- |
+| `go to living room`, `open the kitchen`, `take me to history`, `switch to guest room view` | Only the matching buttons. Words may be partial or slightly misspelt (`go to living`, `open bedrom`). |
+| `living room` (just the name of a place) | The button above the normal entity results. |
+| `living room lights`, `kitchen temperature` | Normal search; a longer query never becomes navigation. |
+| `show me lights on` | Normal search (a verb alone is not enough; the words must match a place). |
+
+In Ask AI a request like `take me to the kitchen` shows the buttons directly and does not call the model. A tap also folds
+the chip and closes the results. Navigation only ever uses internal paths.
+
 ### Result columns (`columns`)
 
 Result cards (Search, Ask AI and `pinned_entities`) wrap to columns by the width of the card or popover:
