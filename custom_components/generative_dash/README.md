@@ -157,7 +157,7 @@ Generated from `src/native/domainCards.ts` by `npm run docs:domains` (a test fai
 <!-- domain-cards:start -->
 | Domain | Name | Default card |
 | --- | --- | --- |
-| `light` | Lights | tile: light brightness, light color temp; tap toggles |
+| `light` | Lights | tile: light brightness; tap toggles |
 | `switch` | Switches | tile: toggle; tap toggles |
 | `input_boolean` | Input booleans | tile: toggle; tap toggles |
 | `automation` | Automations | tile: toggle; tap toggles |
