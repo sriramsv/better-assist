@@ -164,6 +164,8 @@ with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
 | `exclude_entities` | list | none | up to 200 | Never show these entities. |
 | `query` | string | none | max 80 chars | Search that runs on load. |
 | `suggestions` | list | lights on, unavailable, low battery, doors open, temperature | up to 6, max 80 chars each | Chips shown before you type, until you have recent queries (see `recent_queries`). |
+| `assist_agent` | string | none | `default`, or a `conversation.*` agent id | Lets **Ask** hand commands and questions to this conversation agent. `default` uses Home Assistant's preferred agent. See "Ask: Assist, Ask AI and search in one box". |
+| `ask_route` | string | `auto` | `auto`, `assist`, `ask` | Where Ask sends a request when `assist_agent` is set: classify each one (`auto`), or always Assist, or always Ask AI. |
 | `recent_queries` | integer | 6 | 0-12 | Remember this many recent queries (Search and Ask AI keep separate lists, in this browser) and show them as chips instead of the canned `suggestions`. Each chip has an x to forget it. A search counts once its results stay on screen for 1.5 s; an Ask counts when sent. `0` turns it off and always shows `suggestions`. |
 | `title` | string | none | max 60 chars | Heading above the bar. |
 | `columns` | integer | by width | 1-6 | Fixed column count for result cards (Search, Ask AI, `pinned_entities`). By default: 1 under 320px, 2 up to 720px, auto-fill wider. |
@@ -341,6 +343,56 @@ configured or hard-coded: the places are read from HA when you start typing, the
 
 In Ask AI a request like `take me to the kitchen` shows the buttons directly and does not call the model. A tap also folds
 the chip and closes the results. Navigation only ever uses internal paths.
+
+### Ask: Assist, Ask AI and search in one box
+
+Without `assist_agent`, **Ask** is Ask AI (the planner that builds cards), as before. Set it and Ask becomes one box that sends each
+request where it belongs; there is no extra button.
+
+```yaml
+assist_agent: conversation.home_assistant   # or: default (HA's preferred agent), or any conversation.* id
+ask_route: auto                             # auto (default) | assist | ask
+```
+
+| You type | It goes to |
+| --- | --- |
+| `go to living room` | navigation buttons (checked first, against your real dashboards and views) |
+| a command: `turn off the lamp`, `unlock the front door` | **Assist** |
+| a question: `which lights are on`, `is the garage open` | **Assist** |
+| `show me the controls for the fan`, `dashboard for the garage` | **Ask AI** (builds cards) |
+| a keyword: `lamp`, `low battery` | the offline **search** |
+| `calendar today`, `temperature graph last 24h` | the offline search (it has the calendar and graph cards) |
+| anything the classifier is not sure about (below 80% confidence) | the offline **search**, which can never act on anything |
+
+Under the answer a small line says who answered ("Answered by Assist") with a one-tap **Try Ask AI instead** (or **Try Assist
+instead**). That re-sends the same text and keeps the correction on this browser (`localStorage`
+`generative-dash:route-feedback`, the last 100) as raw material for improving the corpus. With `ask_route` pinned the line stays but
+there is no override.
+
+- **Assist's reply** shows as text. Follow-ups reuse the conversation; the clear button starts a new one. Cards under it: for a command,
+  the entities Assist acted on; for a question, only the entities its answer names ("which lights are on" shows those lights, not every
+  light HA considered); none when the answer names none ("4", "yes").
+- **Assist cannot help** (it does not understand, the request fails, or 30 s pass): in `auto` Ask AI takes over and the line says so
+  ("Assist could not help, so Ask AI answered"). Ask AI itself falls back to an offline search when no provider is reachable. Pinned
+  to Assist, the failure is shown with a plain search of what you typed.
+- **Commands run immediately**, as Assist normally does; Assist's own rules still apply (only entities you exposed to it). The
+  exception is a command that probably touches a **lock, an alarm panel, or a garage / gate / door cover**: the card first shows who it
+  would touch with **Run it** and **Cancel**. Assist has no dry run, so this check uses the card's offline search of your words and
+  leans towards asking; questions never ask.
+- Assist answers share Ask's recent-queries list.
+
+#### The intent classifier
+
+The router is a small Naive Bayes text classifier (`wink-naive-bayes-text-classifier`, about 3 KB) with five labels: navigate, command,
+question, show, search. It runs in the browser on the text alone: no network and no model call, microseconds per request. Its features
+are the words, the first word and first pair, word pairs, a length bucket, and a quick rule-based guess from the first word.
+
+Trained at build time from `src/intent/corpus.json` (200 phrases) with polite wrappers ("can you ...", "... please") and single-letter typos
+added to the training data only. Measured on data it had not seen: **92% in repeated 5-fold cross-validation, 90% on a 50-phrase hard set (polite wrappers,
+look-alike phrasing), 80% on a 10-phrase typo set** (small, so noisy). It is at least 80% sure about 94% of requests, and 94% of those are
+right; the rest go to the safe search. The phrases were written by hand for this house, so real use will differ. Tests fail if the
+numbers drop. To improve it, add phrases to the corpus and run
+`npm run train:intent` (rewrites `src/intent/model.json`; a test checks the committed model matches the corpus).
 
 ### Result columns (`columns`)
 
