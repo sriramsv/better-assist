@@ -148,6 +148,51 @@ suggestions:             # optional, up to 6 strings of max 80 chars (default: l
   - lights on
   - low battery
 ```
+#### Option reference
+
+Every card option. Anything not listed here and not a standard HA card key is rejected; a near-miss spelling is reported
+with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
+
+| Option | Type | Default | Range / values | What it does |
+| --- | --- | --- | --- | --- |
+| `type` | string | - | `custom:generative-dash-card` | Required by HA. |
+| `mode` | string | `search` | `search`, `ask` | Interface the card opens in. The Search / Ask AI toggle switches it at any time. |
+| `results` | string | `dropdown` | `dropdown`, `inline` | Results float under the bar, or render inside the card. Both modes. |
+| `limit` | integer | 24 (50 with `preset`) | 1-100 | Results shown before "Show more". |
+| `domains` | list | all | up to 12 | Restricts what search can return to these domains. |
+| `exclude_domains` | list | none | up to 12 | Never show these domains. |
+| `exclude_entities` | list | none | up to 200 | Never show these entities. |
+| `query` | string | none | max 80 chars | Search that runs on load. |
+| `suggestions` | list | lights on, unavailable, low battery, doors open, temperature | up to 6, max 80 chars each | Chips shown before you type. |
+| `title` | string | none | max 60 chars | Heading above the bar. |
+| `columns` | integer | by width | 1-6 | Fixed column count for result cards (Search, Ask AI, `pinned_entities`). By default: 1 under 320px, 2 up to 720px, auto-fill wider. |
+| `control_first` | boolean | `true` | | Order: devices, then status, then helpers, unavailable last. `false` keeps only the unavailable demotion. |
+| `include_hidden` | boolean | `false` | | Also show config, diagnostic and hidden entities. Battery-level sensors are always shown. A query with "diagnostic", "config" or "hidden" switches it on for that search. |
+| `cards` | map | defaults | domain or entity id -> card type | Pin a card type per domain or entity (entity wins). See "Pinning cards". |
+| `pinned_entities` | list | none | up to 24 | Native cards always shown under the bar, in this order. |
+| `calendar_card` | string or map | HA's native `calendar` card | card type, or a card config with a `type` | Card used for calendar answers. See "Calendar queries". |
+| `ask_render` | string | `direct` | `direct`, `model` | Ask AI: `direct` builds the cards in the browser after one plan call; `model` adds a second render call to the LLM. |
+| `show_headings` | boolean | `false` | | Ask AI: keep the answer's title, headings and summary blocks (default: just the cards). |
+| `height` | integer (px) | fills the layout | 120-2000 | Fixed card height. |
+| `chip` | boolean | `false` | | Show a chip that unfolds the bar. See "Chip mode and pinning". |
+| `chip_label` | string | icon only | max 20 chars | Text on the chip. |
+| `close_after` | number (min) | 2 | 0-60 | Chip folds after this many idle minutes; 0 never. |
+| `position` | string | `inline` | `inline`, `bottom-right` | `bottom-right` pins the card as a floating overlay; the bar and results open upward. |
+| `offset_bottom` | number (px) | above the navbar | 0-400 | Distance from the bottom edge when pinned. |
+| `offset_right` | number (px) | 8 (16 from 1100px) | 0-400 | Distance from the right edge when pinned. |
+| `preset` | string | none | `light`, `switch`, `climate`, `lock`, `sensor`, `ask` | Pinned static view with no search box (see "Pinned static view"). `ask` is the legacy spelling of `mode: ask`. |
+| `area` | string | none | max 60 chars | Preset only: fuzzy match against area names. |
+| `name` | string | none | max 80 chars | Preset only: fuzzy name filter. |
+| `entities` | list | none | up to 50 | Preset only: show exactly these entities. |
+| `group_by_area` | boolean | `true` for `light`, else `false` | | Preset only: one section per area. |
+
+Standard HA keys are accepted and ignored by the parser: `grid_options`, `layout_options`, `view_layout`, `visibility`,
+`column_span`, `row_span`, `card_mod`, `card_type`. In a sections view the card defaults to full width and can be resized
+to any size.
+
+The integration's own options (provider, model, API keys) are not card options; they are set under
+Settings, Devices & services, Generative Dash. See "Provider".
+
 Invalid options throw a config error. A visual editor (`ha-form`) offers mode,
 domains, query, limit, title and height, with the pinned view, `pinned_entities` and the toggles under an expandable **Advanced** section, plus a **Domain cards** section (below the form) listing every domain in your HA with its entity count, the default card, a card-type override (written to `cards`) and a Reset button; overridden domains are marked and sorted first.
 
@@ -247,6 +292,36 @@ flipping if there is no room. `position: bottom-right` also works without `chip`
 The `card-mod` wrapper is not needed. Caveat: `position: fixed` is relative to the screen unless an ancestor has a CSS
 `transform`, `filter` or `contain`, which can happen in some custom layouts.
 
+### Calendar queries (`calendar_card`)
+
+A query with a calendar word (`calendar`, `schedule`, `agenda`, `events`, `appointments`) shows **one combined calendar card**
+for your `calendar.*` entities instead of a tile per calendar. A period word picks the view:
+
+| Query | View |
+| --- | --- |
+| `calendar today`, `tomorrow's agenda` | day list (`listDay`) |
+| `schedule`, `calendar this week`, `weekly events` | week list (`listWeek`, the default) |
+| `calendar this month`, `monthly calendar` | month grid (`dayGridMonth`) |
+
+Words left over name the calendar: `alex calendar this month` shows only the calendar named Alex. A **calendar** chip
+sits next to the result count; removing it searches the remaining words as plain text. In a calendar query "today" means the
+calendar, never a history graph. The week list is the default because it fits the narrow popover; the month grid is tall.
+
+By default the card is HA's built-in `calendar` card. To use another calendar card, set `calendar_card`. It receives the
+calendar entity ids as `entities` unless you set your own:
+
+```yaml
+calendar_card: custom:atomic-calendar-revive          # a type: gets entities: [calendar.a, calendar.b, ...]
+# or a full card config (your options are kept):
+calendar_card:
+  type: custom:atomic-calendar-revive
+  maxDaysToShow: 7
+```
+
+If the custom card is not installed, the built-in calendar is shown with a warning chip. The per-domain `cards:` pins still
+apply to single calendar tiles (for example in a plain `calendar` entity search with no period word, which this does not
+change). Ask AI answers do not use this yet.
+
 ### Result columns (`columns`)
 
 Result cards (Search, Ask AI and `pinned_entities`) wrap to columns by the width of the card or popover:
@@ -294,6 +369,7 @@ API keys are stored in the HA config entry and scrubbed from errors and logs.
 - Options changes reload the integration (uses `OptionsFlowWithReload` when available, else an update listener).
 
 ## Troubleshooting
+- Card looks old after an update (no chip, old layout): the browser cached the bundle (its URL stays `?v=<version>`). Hard refresh (Cmd/Ctrl+Shift+R) on each device, or bump the integration version and restart HA.
 - Card not found: bundle missing; check the log for the warning, then run `npm run build:card`.
 - 503 `not configured`: integration not set up or failed to load (Ask AI only).
 - Render shows "Render failed": see the cause on the dashboard and the HA log (`custom_components.generative_dash`).
