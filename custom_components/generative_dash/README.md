@@ -211,6 +211,42 @@ exclude_entities: [light.test_lamp]
 ```
 The visual editor has a **Pinned cards** row list under **Advanced**.
 
+### Chip mode and pinning (`chip`, `position`)
+
+The card can be just a small chip that unfolds the search / Ask AI bar, optionally pinned to the bottom right of the
+screen. This replaces wrapping the card in `mod-card` + an expander + a chips card.
+
+```yaml
+type: custom:generative-dash-card
+mode: ask
+results: dropdown
+limit: 4
+chip: true
+position: bottom-right
+close_after: 2
+grid_options:
+  columns: full
+```
+
+| Option | Default | Meaning |
+|---|---|---|
+| `chip` | `false` | Show only a round chip (search icon). A tap unfolds the bar and focuses the input; the chip becomes a close button. |
+| `chip_label` | none | Text next to the icon (max 20 characters), for example `Ask`. Without it the chip is icon-only. |
+| `close_after` | `2` | Minutes of inactivity before the bar folds again. `0` never. Typing, focus, pointer or key activity inside the card restarts the timer. |
+| `position` | `inline` | `bottom-right` pins the card (fixed) above the navbar: 8px from the right and above the 56px navbar on phones, 16px/16px from 1100px wide. |
+| `offset_bottom`, `offset_right` | unset | Pixel overrides (0..400) for the pinned layout, on every screen size. |
+
+How it folds: the chip again, **Escape** (the first Escape closes an open dropdown, the next folds the bar and focuses
+the chip), a tap **outside** the card (taps inside the card, its dropdown and HA's own more-info or confirm dialogs do
+not count), or the idle timer. Folding closes the dropdown but keeps your query and the last answer, so unfolding picks
+up where you left off. The bar stays mounted while folded.
+
+When pinned, the card takes no space in the layout (one grid row), only the chip or the unfolded bar take taps, the bar
+unfolds **upward** above the chip (320 to 560px wide, 380px from 1100px), and the results dropdown opens upward too,
+flipping if there is no room. `position: bottom-right` also works without `chip` (the bar is always visible).
+The `card-mod` wrapper is not needed. Caveat: `position: fixed` is relative to the screen unless an ancestor has a CSS
+`transform`, `filter` or `contain`, which can happen in some custom layouts.
+
 ### Resizing
 In sections views drag the card's handles to any size (the card declares `min_columns: 3`, `min_rows: 1` and no maximum); in masonry
 and panel views it fills the space it gets. Omit `height` to fill the layout, or set a fixed pixel height. The layout can
