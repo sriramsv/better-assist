@@ -66,5 +66,12 @@ local model for both stages nothing leaves your network. API keys are kept in Ho
 
 ## Source code
 
-This repository ships the card as a built bundle. Its source is not included, so the card cannot be rebuilt from here; changes since
-0.6.5 are made in the bundle itself. How to run the tests is at the top of each file in `tests/`.
+The card's original TypeScript source is not included. Edit `src/generative-dash-card.js` (the readable bundle), then build the minified
+file that ships:
+
+```sh
+npx esbuild@0.28.2 src/generative-dash-card.js --bundle --format=esm --minify --charset=utf8 --legal-comments=inline \
+  --outfile=custom_components/generative_dash/frontend/generative-dash-card.js --allow-overwrite
+```
+
+The tests run against the shipped file; how to run them is at the top of each file in `tests/`.
