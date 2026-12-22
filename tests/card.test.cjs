@@ -8,6 +8,8 @@ const { JSDOM } = require("jsdom");
 
 const BUNDLE = readFileSync(join(__dirname, "../custom_components/generative_dash/frontend/generative-dash-card.js"), "utf8");
 const UNKNOWN = "Sorry, I could not understand that";
+const entity = (entity_id, state, friendly_name, more = {}) => ({ entity_id, state, attributes: { friendly_name, ...more }, last_changed: "", last_updated: "", context: {} });
+const HOME = [entity("light.desk", "on", "Desk lamp"), entity("lock.front_door", "locked", "Front door")];
 const speech = (type, text) => ({ response: { response_type: type, speech: { plain: { speech: text } }, data: {} }, conversation_id: "c1" });
 
 async function until(check, what, ms = 4000) {
@@ -15,23 +17,23 @@ async function until(check, what, ms = 4000) {
 	assert.fail(`timed out waiting for ${what}`);
 }
 
-async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [] } = {}) {
+async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history } = {}) {
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
-	const log = { assist: [], plan: [] };
+	const log = { assist: [], plan: [], history: [] };
 	window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 	window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
 	Object.assign(window, { fetch: async () => assert.fail("unexpected fetch"), TextDecoder, TextEncoder, Response, structuredClone });
 	window.eval(BUNDLE);
 	const card = window.document.createElement("generative-dash-card");
 	card.setConfig({ type: "custom:generative-dash-card", mode: "ask", assist_agent: "default", ...config });
-	const state = (entity_id, s, friendly_name) => ({ entity_id, state: s, attributes: { friendly_name }, last_changed: "", last_updated: "", context: {} });
 	card.hass = {
-		states: { "light.desk": state("light.desk", "on", "Desk lamp"), "lock.front_door": state("lock.front_door", "locked", "Front door") },
-		entities: {}, devices: {}, areas: {}, floors: {}, panels: {}, services: {}, language: "en", locale: { language: "en" },
+		states: Object.fromEntries(states.map((e) => [e.entity_id, e])),
+		entities: Object.fromEntries(states.map(({ entity_id }) => [entity_id, { entity_id, area_id: entity_id.includes("bedroom") ? "bedroom" : null }])),
+		devices: {}, areas: { bedroom: { area_id: "bedroom", name: "Bedroom" } }, floors: {}, panels: {}, services: {}, language: "en", locale: { language: "en" },
 		themes: { darkMode: false }, user: { id: "u", name: "u" }, config: {}, localize: () => "",
-		callWS: async () => [], callService: async () => ({}),
+		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : []), callService: async () => ({}),
 		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [] },
 		callApi: async (_m, _p, body) => (log.assist.push(body.text), reply),
 		fetchWithAuth: async (_u, init) => (log.plan.push(JSON.parse(init.body).message), new Response(JSON.stringify({ calls, degraded: false }))),
@@ -42,8 +44,15 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 	return {
 		log,
 		text: () => root().textContent,
+		cards: () => {
+			const copy = window.document.createElement("div");
+			copy.innerHTML = root().querySelector("#app").innerHTML;
+			copy.querySelectorAll(".MuiChip-root").forEach((chip) => chip.remove()); // filter chips repeat room names
+			return copy.textContent;
+		},
 		route: () => root().querySelector("[data-route]")?.getAttribute("data-route"),
 		click: (selector) => root().querySelector(selector).click(),
+		clickText: (label) => [...root().querySelectorAll("button")].find((b) => b.textContent === label).click(),
 		submit(value) {
 			const input = root().querySelector("input");
 			Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, value);
@@ -109,4 +118,151 @@ test("without assist_agent nothing reaches Assist", async (t) => {
 	card.submit("zzqx");
 	await until(() => card.text().includes("Nothing matches"), "the empty result");
 	assert.deepEqual(card.log.assist, []);
+});
+
+const temperature = { device_class: "temperature", unit_of_measurement: "C" };
+const MANY = [
+	entity("light.desk", "on", "Desk lamp"),
+	entity("light.desk_strip", "on", "Desk lamp strip"),
+	entity("sensor.desk_battery", "80", "Desk lamp battery", { device_class: "battery" }),
+	entity("light.bedroom", "on", "Bedroom"),
+	entity("light.bedroom_lamp", "on", "Bedroom lamp"),
+	entity("light.bedroom_shelf", "on", "Bedroom shelf"),
+	entity("sensor.temperature", "20", "Temperature", temperature),
+	entity("sensor.attic", "25", "Attic temperature", temperature),
+	entity("lock.front_door", "locked", "Front door"),
+	entity("binary_sensor.front_door", "off", "Front door", { device_class: "door" }),
+	entity("cover.garage", "closed", "Garage door", { device_class: "garage" }),
+	entity("binary_sensor.garage_side", "off", "Garage side door", { device_class: "door" }),
+	entity("fan.twin_a", "on", "Twin"),
+	entity("switch.twin_b", "on", "Twin"),
+];
+// "Bedroom" is left out below: the room name is also printed on the cards
+const shown = (card) => [...new Set(MANY.map((e) => e.attributes.friendly_name))].filter((name) => name !== "Bedroom").filter((name) => new RegExp(`${name}(?! (?:lamp|strip|battery|shelf))`).test(card.cards()));
+
+for (const [query, expected] of [
+	["desk lamp", ["Desk lamp"]],
+	["dsek lamp", ["Desk lamp"]],
+	["desk lamp strip", ["Desk lamp strip"]],
+	["the bedroom lamp", ["Bedroom lamp"]],
+	["garage door", ["Garage door"]],
+	["garage", ["Garage door"]],
+	["desk", ["Desk lamp", "Desk lamp strip", "Desk lamp battery"]],
+	["bedroom", ["Bedroom lamp", "Bedroom shelf"]],
+	["temperature", ["Temperature", "Attic temperature"]],
+	["bedroom lights", ["Bedroom lamp", "Bedroom shelf"]],
+]) {
+	test(`search "${query}" shows ${expected.join(", ")}`, async (t) => {
+		const card = await open(t, { config: { mode: "search", results: "inline" }, states: MANY });
+		card.submit(query);
+		await until(() => /\d+ results?/.test(card.text()), "results");
+		await new Promise((r) => setTimeout(r, 250));
+		assert.deepEqual(shown(card), expected);
+	});
+}
+
+test("two devices with the same name are both shown", async (t) => {
+	const card = await open(t, { config: { mode: "search", results: "inline" }, states: MANY });
+	card.submit("twin");
+	await until(() => card.text().includes("2 results"), "results");
+	assert.ok(!card.text().includes("Show more"));
+});
+
+for (const mode of ["search", "ask"]) {
+	test(`Show more brings back the other matches in ${mode} mode`, async (t) => {
+		const card = await open(t, { config: { mode, results: "inline" }, states: MANY });
+		card.submit("desk lamp");
+		await until(() => card.text().includes("Show more"), "Show more");
+		assert.deepEqual(shown(card), ["Desk lamp"]);
+		card.clickText("Show more");
+		await until(() => card.text().includes("Desk lamp strip"), "the other matches");
+	});
+}
+
+test("Ask AI shows the one named device first, then the rest", async (t) => {
+	const calls = [{ tool: "search_entities", args: { query: "desk lamp" } }];
+	const card = await open(t, { config: { results: "inline" }, states: MANY, calls });
+	card.submit("show me the controls for the desk lamp");
+	await until(() => card.text().includes("Showing 1 of 3"), "one card");
+	assert.ok(!card.text().includes("Desk lamp strip"));
+	card.clickText("Show more");
+	await until(() => card.text().includes("Desk lamp strip"), "the other matches");
+});
+
+test("a lock question is answered by the lock alone", async (t) => {
+	const card = await open(t, { config: { results: "inline" }, states: MANY });
+	card.submit("is the front door locked");
+	await until(() => card.text().includes("Front door is locked"), "the status");
+	assert.ok(!card.text().includes("Front door is closed"));
+});
+
+const HOUR = 3600;
+const ago = (hours) => Date.now() / 1000 - hours * HOUR;
+const past = (rows) => (msg) => Object.fromEntries(msg.entity_ids.map((id) => [id, (rows[id] ?? []).filter((r) => r.lu * 1000 >= Date.parse(msg.start_time))]));
+
+for (const [query, rows, expected] of [
+	["when did the garage door last open", [["closed", 9], ["open", 3], ["closed", 2]], /Garage door last opened .+ \(3 hours ago\)/],
+	["when was the garage door last closed?", [["open", 9], ["closed", 2], ["unavailable", 1], ["closed", 0.5]], /Garage door last closed .+ \(2 hours ago\)/],
+	["when did the garage door last open", [["closed", 200], ["open", 100], ["closed", 99]], /Garage door last opened on .+ \(4 days ago\)/],
+	["when did the garage door last open", [["closed", 9]], /No record of when Garage door last opened/],
+	["how long has the garage door been closed", [["open", 9], ["closed", 2]], /Garage door has been closed for 2 hours, since/],
+	["how long has the garage door been open", [["closed", 9], ["open", 5], ["closed", 2]], /Garage door is closed\. Garage door last opened/],
+]) {
+	test(`history: ${query} -> ${expected.source}`, async (t) => {
+		const card = await open(t, { states: MANY, history: past({ "cover.garage": rows.map(([s, h]) => ({ s, lu: ago(h) })) }) });
+		card.submit(query);
+		await until(() => expected.test(card.text()), "the history answer");
+		assert.deepEqual([...card.log.history[0].entity_ids], ["cover.garage"]);
+		assert.deepEqual(card.log.assist, []);
+		assert.match(card.text(), /From your device history/);
+	});
+}
+
+test("history: a failed read goes to Assist", async (t) => {
+	const card = await open(t, { states: MANY, history: () => Promise.reject(new Error("no recorder")) });
+	card.submit("when did the garage door last open");
+	await until(() => card.text().includes("It is a fine day"), "the Assist answer");
+	assert.equal(card.log.assist.length, 1);
+});
+
+test("history: a late answer does not replace a newer request", async (t) => {
+	let finish;
+	const card = await open(t, { states: MANY, history: () => new Promise((r) => (finish = r)) });
+	card.submit("when did the garage door last open");
+	await until(() => finish, "the history call");
+	card.submit("twin");
+	await until(() => card.route() === "search", "the search");
+	finish({ "cover.garage": [{ s: "closed", lu: ago(5) }, { s: "open", lu: ago(1) }] });
+	await new Promise((r) => setTimeout(r, 200));
+	assert.equal(card.route(), "search");
+});
+
+test("history: a person coming home, and questions it leaves to Assist", async (t) => {
+	const states = [...MANY, entity("person.alex", "home", "Alex"), entity("device_tracker.alex", "home", "Alex phone")];
+	const history = past({ "person.alex": [{ s: "not_home", lu: ago(8) }, { s: "work", lu: ago(7) }, { s: "home", lu: ago(1) }] });
+	const card = await open(t, { states, history });
+	card.submit("when did alex get home");
+	await until(() => /Alex last arrived home .+\(1 hour ago\)/.test(card.text()), "the history answer");
+	card.submit("when did alex leave");
+	await until(() => /No record of when Alex last left home|Alex has been away/.test(card.text()), "no earlier departure on record");
+	const reads = card.log.history.length;
+	card.submit("when will the garage door open");
+	await until(() => card.text().includes("It is a fine day"), "the Assist answer");
+	assert.equal(card.log.history.length, reads);
+});
+
+test("lists are ordered by how much of the name was typed", async (t) => {
+	const states = [entity("light.a", "on", "Alpha desk corner shelf"), entity("light.b", "on", "Zulu desk")];
+	const card = await open(t, { config: { mode: "search", results: "inline" }, states });
+	card.submit("desk");
+	await until(() => card.text().includes("2 results"), "results");
+	assert.ok(card.cards().indexOf("Zulu desk") < card.cards().indexOf("Alpha desk corner shelf"));
+});
+
+test("history: a control answers before a sensor that shares its name", async (t) => {
+	const history = past({ "cover.garage": [{ s: "closed", lu: ago(5) }, { s: "open", lu: ago(1) }] });
+	const card = await open(t, { states: MANY, history });
+	card.submit("when did the garage last open");
+	await until(() => card.text().includes("Garage door last opened"), "the history answer");
+	assert.deepEqual([...card.log.history[0].entity_ids], ["cover.garage"]);
 });

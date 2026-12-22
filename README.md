@@ -10,6 +10,8 @@ get real Home Assistant cards for it. Ask a question or give a command and it ca
 - **Search** finds entities by name, room, type or state, with typo tolerance. It runs in the browser, with no model or network.
 - **Ask** (optional) routes each request to Assist, an AI model, the offline search or a page in Home Assistant.
 - **No card for it?** With `assist_agent` set, a request that matches nothing gets the reply from Assist instead.
+- **One clear match, one card:** `desk lamp` shows just that lamp, with the other matches behind **Show more**.
+- **History questions** such as `when did the garage last open` are answered from Home Assistant's own history.
 - **Automations** can show messages and cards on it with the `generative_dash_show` event.
 - Calendar questions show a calendar, and words like `graph` or `last 24h` add a history graph.
 

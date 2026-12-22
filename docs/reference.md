@@ -307,6 +307,7 @@ ask_route: auto                             # auto (default) | assist | ask
 | a command: `turn off the lamp`, `unlock the front door` | **Assist** |
 | a question: `which lights are on`, `who is home`, `how many doors are unlocked` | **Assist** |
 | the state of one device: `front door status`, `is the front door locked`, `is the garage open` | **the card itself**, from your entities: a sentence per device plus its card, no Assist or model call. When no device matches it asks Assist instead. |
+| the past: `when did the garage last open`, `how long has the back door been unlocked` | **the card itself**, from Home Assistant's history (see below) |
 | `show me the controls for the fan`, `dashboard for the garage` | **Ask AI** (builds cards) |
 | a keyword: `lamp`, `low battery` | the offline **search** |
 | `calendar today`, `temperature graph last 24h` | the offline search (it has the calendar and graph cards) |
@@ -326,6 +327,10 @@ there is no override.
   falls back to an offline search when no provider is reachable. Pinned to Assist, the failure is shown with a plain search of what
   you typed. (HA's built-in agent only understands fixed sentence patterns and only entities exposed to it, so it misses many everyday
   questions; an LLM-backed agent as `assist_agent` handles more.)
+- **History questions** (in `auto`) start with `when did/was`, `what time did`, `last time`, `how long ago` or `how long has`, and name a
+  device and one of: opened, closed, locked, unlocked, armed, disarmed, turned on, turned off, arrived home, left home, changed. The card
+  reads the last day, then the last 31 days; it can only go back as far as your recorder keeps history (10 days by default). Restarts are
+  not counted as changes. With no single match it answers for the best 3; more than 6 possible devices, or a failed read, goes to Assist.
 - **No matching card** (in `auto`): when the search finds nothing, or Ask AI finds nothing or fails, the request goes to Assist and its
   reply is shown, even when that reply is that it did not understand. Assist is asked once per request, and never after you chose
   **Try Ask AI instead** yourself. In Search mode the same happens when you press Enter on a search with no results (typing alone never
@@ -394,6 +399,13 @@ include the card (the Ask chip is on every view). Text is shown as plain text, n
 **shows** things: nothing is changed unless someone taps a card. A newer event replaces an older one, and a message arriving while you are
 using the bar replaces what was on screen (typing, the clear button, Escape or the x dismiss it). To try it, open Developer Tools,
 Events, fire `generative_dash_show` with `{"message": "Hello", "entities": ["light.some_light"]}`.
+
+## One clear match
+
+Results are ranked by how much of a device's name you typed: `desk lamp` is 100% of "Desk lamp" and 67% of "Desk lamp battery". When exactly
+one device is a full match, only its card is shown and **Show more** brings back the rest. This applies to Search, Ask AI (with
+`ask_render: direct`), device status and history answers. A room (`bedroom`), a category or plural (`temperature`, `bedroom lights`), a
+partial name, or two devices with the same name still show the list. Controls are still listed before sensors.
 
 ## Result columns
 

@@ -9807,6 +9807,18 @@ function Yt(e, t = () => !0, n = () => !1) {
 				...r ? { conversation_id: r } : {}
 			});
 		},
+		history: async (t, n) => {
+			let r = e();
+			if (!r?.callWS) throw Error("History is not available here");
+			return r.callWS({
+				type: "history/history_during_period",
+				start_time: n.toISOString(),
+				entity_ids: t,
+				minimal_response: !0,
+				no_attributes: !0,
+				significant_changes_only: !1
+			});
+		},
 		subscribeShow: (t) => {
 			let n = e()?.connection;
 			if (!n) return () => void 0;
@@ -24137,7 +24149,7 @@ function Mb(e, t) {
 	let n = Number(e.state);
 	return e.device_class === "battery" && e.state.trim() !== "" && Number.isFinite(n) && n < t;
 }
-var Nb = (e, t, n) => (!n || n.length === 0 || n.includes(e.domain)) && (t.domains.length === 0 || t.domains.includes(e.domain)) && jb(e, t) && Ab(e, t.states) && (t.areas.length === 0 || e.area !== void 0 && t.areas.includes(e.area)) && Mb(e, t.batteryBelow), Pb = (e, t) => t.nameTokens.length === 0 ? 1 : yt(t.nameTokens.join(" "), e), Fb = (e, t) => e === t ? 0 : e === void 0 ? 1 : t === void 0 ? -1 : e.localeCompare(t, "en");
+var Nb = (e, t, n) => (!n || n.length === 0 || n.includes(e.domain)) && (t.domains.length === 0 || t.domains.includes(e.domain)) && jb(e, t) && Ab(e, t.states) && (t.areas.length === 0 || e.area !== void 0 && t.areas.includes(e.area)) && Mb(e, t.batteryBelow), Pb = (e, t) => t.nameTokens.length === 0 ? 1 : yt(t.nameTokens.join(" "), e) * nameShare(e.name, t.words), Fb = (e, t) => e === t ? 0 : e === void 0 ? 1 : t === void 0 ? -1 : e.localeCompare(t, "en");
 function Ib(e, t, n, r) {
 	return e.filter((e) => Nb(e, t, n)).map((e) => ({
 		entity: e,
@@ -24146,6 +24158,29 @@ function Ib(e, t, n, r) {
 		h: e,
 		k: gg(e.entity, r.text, r.controlFirst)
 	})).sort((e, t) => _g(e.k, t.k) || t.h.score - e.h.score || vg(e.k, t.k) || Fb(e.h.entity.area, t.h.entity.area) || e.h.entity.name.localeCompare(t.h.entity.name, "en") || e.h.entity.entity_id.localeCompare(t.h.entity.entity_id, "en")).map((e) => e.h);
+}
+// src/search/bestMatch.ts
+// 1 when every word of the name was typed, 0.5 when none was (the match was on the room or the entity id).
+function nameShare(e, t) {
+	let n = pt(e);
+	return n.length === 0 ? .5 : .5 + n.filter((e) => jt(e, t)).length / n.length / 2;
+}
+var ASK_WORDS = /^(?:controls?|dashboard|cards?|status|state|current|currently|now|please)$/;
+// The one entity whose whole name the text spells out, or undefined for a room, a category, a plural or a tie.
+function bestMatch(e, t) {
+	let n = ab(e), r = n.filter((e) => !J6.has(e) && !ASK_WORDS.test(e)), i = (e) => Object.hasOwn(Q6, $6(e)) ? Q6[$6(e)] : void 0;
+	if (r.length < 2 && r.every(i) || r.some((e) => i(e) && $6(e) !== e) || t.some((e) => e.area && r.every((t) => pt(e.area).includes(t)))) return;
+	let a = /\b(?:un)?lock(?:ed)?\b/i.test(e), o = /\b(?:open|closed|shut)\b/i.test(e), s = (e) => {
+		let s = t.flatMap((t) => {
+			let s = pt(t.name), c = [...s, ...pt(t.area ?? "")];
+			return s.length > 0 && !(a && t.domain !== "lock") && !(o && t.domain === "lock") && s.every((t) => n.includes(t) || e && jt(t, n)) && r.every((e) => jt(e, c) || i(e) && (!i(e).domains || i(e).domains.includes(t.domain))) ? [{
+				entity: t,
+				size: s.length
+			}] : [];
+		}), c = Math.max(0, ...s.map((e) => e.size));
+		return s.filter((e) => e.size === c).map((e) => e.entity);
+	}, c = s(!1);
+	return c.length === 0 && (c = s(!0)), c.length === 1 ? c[0] : void 0;
 }
 var Lb = 20, Rb = (e) => e.filtered || e.nameTokens.length > 0;
 function zb(e, t, n, r = {}) {
@@ -24162,7 +24197,7 @@ function zb(e, t, n, r = {}) {
 		let e = fb(n, t, !0), i = Ib(d, e, r.domains, l);
 		i.length > 0 && (u = e, f = i);
 	}
-	let p = f.slice(0, s.calendar ? Math.max(i, Lb) : i);
+	let m = r.single && !s.calendar ? bestMatch(n, f.map((e) => e.entity)) : void 0, p = m ? f.filter((e) => e.entity === m) : f.slice(0, s.calendar ? Math.max(i, Lb) : i);
 	return {
 		hits: p,
 		total: f.length,
@@ -24209,7 +24244,7 @@ function Gb(e, t) {
 function Kb(e, t) {
 	let n = t.query ?? "", r = Tg(e.entities(), n, e.includeHidden).filter((e) => Gb(e, t)), i = Cg(n), a = i ? r.map((e) => ({
 		e,
-		s: yt(i, e)
+		s: yt(i, e) * nameShare(e.name, ab(i))
 	})).filter((e) => e.s > 0) : r.map((e) => ({
 		e,
 		s: 0
@@ -24272,14 +24307,15 @@ async function e8(e, t, n) {
 	return i.data;
 }
 async function* t8(e, t, n = {}) {
-	let r = n.fetchImpl ?? fetch, i = n.apiBase ?? "", a = n.fetchApi ?? ((e, t) => r(`${i}${e}`, t)), o = (n.askRender ?? "direct") === "direct", s = n.limit ?? 24, c;
+	let r = n.fetchImpl ?? fetch, i = n.apiBase ?? "", a = n.fetchApi ?? ((e, t) => r(`${i}${e}`, t)), o = (n.askRender ?? "direct") === "direct", s = n.limit ?? 24, c, d = (t) => {
+		let r = bestMatch(e, t), i = r ? [r, ...t.filter((e) => e !== r)] : t, a = i.slice(0, r ? 1 : s);
+		return n.onResults?.(i, a.length), Mg(a);
+	};
 	try {
 		c = await e8(a, e, n.signal);
 	} catch (r) {
 		if (!o || n.signal?.aborted) throw r;
-		n.onNotice?.(Xb);
-		let i = Bb(t, e, 100);
-		n.onResults?.(i), yield Mg(i.slice(0, s));
+		n.onNotice?.(Xb), yield d(Bb(t, e, 100));
 		return;
 	}
 	let l = c.calls.flatMap((e) => {
@@ -24297,7 +24333,7 @@ async function* t8(e, t, n = {}) {
 			includeHidden: t.includeHidden,
 			query: e
 		}), i = r.length > 0 ? r : Bb(t, e, 100);
-		n.onResults?.(i), yield Mg(i.slice(0, s));
+		yield d(i);
 		return;
 	}
 	let u = await $b(a, "/api/render", {
@@ -24338,10 +24374,9 @@ function i8(e, t, n, r = {}) {
 			error: null,
 			prompt: e
 		}), s(r8), l([]), d(0);
-		let o = g.current.limit ?? 24;
 		try {
-			let c = "", u = (e) => {
-				l(e), d(Math.min(o, e.length));
+			let c = "", u = (e, t) => {
+				l(e), d(t);
 			};
 			for await (let o of t8(e, r, {
 				...t,
@@ -37113,7 +37148,7 @@ var QN = {
 	ask: "Ask AI",
 	search: "search",
 	status: "your devices"
-}, $N = (e) => e.escalated ? e.route === "status" ? "Assist had no answer, so this comes from your devices" : e.route === "assist" ? "No matching cards, so this is Assist's reply" : "Assist had no answer, so Ask AI answered" : e.route === "status" ? "From your devices" : e.route === "search" ? e.decision.reason.startsWith("not sure") ? "Showing a search, because I was not sure what you meant" : "Showing a search" : `Answered by ${QN[e.route]}`;
+}, $N = (e) => e.escalated ? e.route === "status" ? "Assist had no answer, so this comes from your devices" : e.route === "assist" ? "No matching cards, so this is Assist's reply" : "Assist had no answer, so Ask AI answered" : e.route === "status" ? e.status?.history ? "From your device history" : "From your devices" : e.route === "search" ? e.decision.reason.startsWith("not sure") ? "Showing a search, because I was not sure what you meant" : "Showing a search" : `Answered by ${QN[e.route]}`;
 function eP({ routed: e, pinned: t, onSwitch: n }) {
 	let r = ["assist", "ask"].filter((t) => t !== e.route);
 	return /* @__PURE__ */ (0, B.jsxs)(oC, {
@@ -37511,9 +37546,9 @@ function EP(e, t = Date.now()) {
 }
 // src/components/useRoutedAsk.ts
 var DP = (e) => e.phase === "done" && (e.error !== null || e.result?.kind === "error");
-function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, found: d, direct: f }) {
-	let [a, o] = (0, _.useState)(null), s = (0, _.useCallback)((n, r, i, a, s) => {
-		o({
+function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history: p, found: d, direct: f }) {
+	let [a, o] = (0, _.useState)(null), m = (0, _.useRef)(void 0), s = (0, _.useCallback)((n, r, i, a, s) => {
+		m.current = s, o({
 			route: n,
 			text: r,
 			decision: i,
@@ -37523,6 +37558,20 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, found: d
 	}, [e, t]), c = (0, _.useCallback)((e) => {
 		let t = e.trim();
 		if (!t) return;
+		let u = r === "auto" ? p(t) : null;
+		if (u) {
+			let e = {
+				route: "status",
+				reason: "a question about the past"
+			};
+			s("status", t, e, !1, u.pending), u.load().catch(() => null).then((n) => {
+				m.current === u.pending && (n ? s("status", t, e, !1, n) : s("assist", t, {
+					route: "assist",
+					reason: "the history could not be read, so asking Assist"
+				}, !1));
+			});
+			return;
+		}
 		let a = bP(t, {
 			assist: n,
 			mode: r
@@ -37544,6 +37593,7 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, found: d
 		n,
 		r,
 		i,
+		p,
 		d
 	]), l = (0, _.useCallback)((e) => {
 		a && a.route !== e && (EP({
@@ -37558,7 +37608,7 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, found: d
 			chosen: !0
 		})));
 	}, [a, s]), u = (0, _.useCallback)(() => {
-		o(null), e.clear(), t.clear();
+		m.current = void 0, o(null), e.clear(), t.clear();
 	}, [e, t]);
 	return (0, _.useEffect)(() => {
 		if (a && a.route === "assist" && !a.escalated && r === "auto" && t.state.text === a.text && DP(t.state)) {
@@ -37707,13 +37757,118 @@ function WP(e, t, n) {
 		key: gg(t, e, !0)
 	})).filter((e) => e.score > 0);
 	if (a.length === 0 || a.length > jP) return null;
-	let o = a.sort((e, t) => _g(e.key, t.key) || t.score - e.score || e.e.name.localeCompare(t.e.name, "en")).slice(0, AP).map((e) => e.e);
+	let s = bestMatch(e, a.map((e) => e.e)), o = s ? [s] : a.sort((e, t) => _g(e.key, t.key) || t.score - e.score || e.e.name.localeCompare(t.e.name, "en")).slice(0, AP).map((e) => e.e);
 	return {
 		sentences: o.map((t, n) => {
 			let r = n === 0 ? VP(e, t) : void 0;
 			return r ? `${r}, ${BP(t)}` : BP(t);
 		}),
 		entityIds: o.map((e) => e.entity_id)
+	};
+}
+// src/answer/historyAnswer.ts
+var HISTORY_ASK = /^\s*(?:when\s+(?:did|was|were|has|have)|what\s+time\s+(?:did|was|were)|(?:when\s+was\s+)?(?:the\s+)?last\s+time|how\s+long\s+ago|how\s+long\s+(?:has|have))\b/i, HISTORY_VERBS = [
+	[/\bopen(?:ed|ing)?\b/i, "open", "opened"],
+	[/\b(?:closed?|shut)\b/i, "closed", "closed"],
+	[/\bunlock(?:ed)?\b/i, "unlocked", "was unlocked"],
+	[/\block(?:ed)?\b/i, "locked", "was locked"],
+	[/\bdisarm(?:ed)?\b/i, "disarmed", "was disarmed"],
+	[/\barm(?:ed)?\b/i, "armed", "was armed"],
+	[/\boff\b/i, "off", "turned off"],
+	[/\b(?:on|triggered|detected|running)\b/i, "on", "turned on"],
+	[/\b(?:left|leave|away|gone)\b/i, "away", "left home"],
+	[/\b(?:home|arrived?)\b/i, "home", "arrived home"],
+	[/\bchanged?\b/i, "changed", "changed"]
+], HISTORY_FILLER = /\b(?:when|what|time|how|long|ago|did|was|were|has|have|been|last|the|a|an|my|it|that|get|got|come|came|turn|turned|switch|switched|since|to|at|is|for)\b/gi, ON_OFF = /* @__PURE__ */ new Set([
+	"light",
+	"switch",
+	"fan",
+	"binary_sensor",
+	"input_boolean",
+	"media_player",
+	"climate",
+	"humidifier"
+]), HISTORY_DAYS = [1, 31];
+// Whether the entity can be in the asked state, and whether a state is it.
+function historyCan(e, t) {
+	if (t === "changed") return !0;
+	if (t === "open" || t === "closed") return RP(e);
+	if (t === "locked" || t === "unlocked") return e.domain === "lock";
+	if (t === "armed" || t === "disarmed") return e.domain === "alarm_control_panel";
+	if (t === "home" || t === "away") return e.domain === "person" || e.domain === "device_tracker";
+	return ON_OFF.has(e.domain) && !RP(e);
+}
+var historyIs = (e, t, n) => n === "on" || n === "off" ? n === "off" == (t === "off") : zP({
+	...e,
+	state: t
+}) === n || n === "away" && t !== "home";
+// Start of the latest change into the asked state. Restarts (unavailable, unknown) are not changes.
+function lastChange(e, t, n) {
+	let r, i;
+	for (let a of t) {
+		if (LP({ state: a.s })) continue;
+		if (r !== void 0 && (n === "changed" ? a.s !== r : historyIs(e, a.s, n) && !historyIs(e, r, n))) i = (a.lc ?? a.lu) * 1e3;
+		r = a.s;
+	}
+	return i;
+}
+function agoText(e, t) {
+	let n = Math.max(0, Math.round((t - e) / 6e4)), [r, i] = n < 60 ? [n, "minute"] : n < 2880 ? [Math.round(n / 60), "hour"] : [Math.round(n / 1440), "day"];
+	return r === 0 ? "less than a minute" : `${r} ${i}${r === 1 ? "" : "s"}`;
+}
+function whenText(e, t) {
+	let n = new Date(e), r = (e) => new Date(t - e * 864e5).toDateString() === n.toDateString();
+	return `${r(0) ? "today" : r(1) ? "yesterday" : `on ${n.toLocaleDateString(void 0, {
+		weekday: "short",
+		month: "short",
+		day: "numeric"
+	})}`} at ${n.toLocaleTimeString(void 0, {
+		hour: "numeric",
+		minute: "2-digit"
+	})}`;
+}
+// "when did the garage last open": the devices it is about and a load() that reads their history, or null.
+function historyAnswer(e, t) {
+	if (!HISTORY_ASK.test(e) || !t.history) return null;
+	let n = HISTORY_VERBS.find(([t]) => t.test(e));
+	if (!n) return null;
+	let [r, i, a] = n, o = e.replace(/[?!.,]/g, " ").replace(r, " ").replace(HISTORY_FILLER, " ").replace(/\s+/g, " ").trim();
+	if (o.length < 2) return null;
+	let s = t.entities().filter((e) => MP.has(e.domain) && historyCan(e, i) && !xg(e)).map((e) => ({
+		e,
+		score: yt(o, e) * nameShare(e.name, pt(o)),
+		key: gg(e, o, !0)
+	})).filter((e) => e.score > 0);
+	s.some((e) => e.e.domain === "person") && (s = s.filter((e) => e.e.domain !== "device_tracker"));
+	if (s.length === 0 || s.length > jP) return null;
+	let c = bestMatch(o, s.map((e) => e.e)), l = c ? [c] : s.sort((e, t) => _g(e.key, t.key) || t.score - e.score || e.e.name.localeCompare(t.e.name, "en")).filter((e, t, n) => e.key.tier === n[0].key.tier).slice(0, AP).map((e) => e.e), u = l.map((e) => e.entity_id), d = /\bhow\s+long\s+(?:has|have)\b/i.test(e) && i !== "changed", f = (e, t, n) => {
+		let r = d || t === void 0 ? !LP(e) && i !== "changed" && historyIs(e, e.state, i) : !1;
+		if (d && r) return t === void 0 ? `${e.name} has been ${i} for as long as the history goes back` : `${e.name} has been ${i} for ${agoText(t, n)}, since ${whenText(t, n)}`;
+		let o = t === void 0 ? r ? `${e.name} has been ${i} for as long as the history goes back` : `No record of when ${e.name} last ${a}` : `${e.name} last ${a} ${whenText(t, n)} (${agoText(t, n)} ago)`;
+		return d ? `${BP(e)}. ${o}` : o;
+	};
+	return {
+		pending: {
+			sentences: ["Checking the history..."],
+			entityIds: u
+		},
+		load: async () => {
+			let e = /* @__PURE__ */ new Map(), n = Date.now();
+			for (let r of HISTORY_DAYS) {
+				let a = l.filter((t) => !e.has(t.entity_id));
+				if (a.length === 0) break;
+				let o = await KN(t.history(a.map((e) => e.entity_id), new Date(n - r * 864e5)), GN);
+				for (let t of a) {
+					let n = lastChange(t, o?.[t.entity_id] ?? [], i);
+					n !== void 0 && e.set(t.entity_id, n);
+				}
+			}
+			return {
+				sentences: l.map((t) => f(t, e.get(t.entity_id), n)),
+				entityIds: u,
+				history: !0
+			};
+		}
 	};
 }
 // src/components/PushedBody.tsx
@@ -37885,6 +38040,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		hasAssist: E,
 		askRoute: y,
 		status: (0, _.useCallback)((e) => WP(e, x.entities(), x.areas()), [x]),
+		history: (0, _.useCallback)((e) => historyAnswer(e, x), [x]),
 		found: gt,
 		direct: m === "direct"
 	}), { routed: ce } = se, le = qP(x, b ?? S !== null, {
@@ -37907,6 +38063,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		excludeDomains: a,
 		excludeEntities: o,
 		limit: s + N,
+		single: N === 0,
 		controlFirst: p,
 		includeHidden: x.includeHidden
 	}), [
@@ -37956,7 +38113,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	}, Ee = async (e) => {
 		let t = e.trim();
 		if (!t || I.streaming) return;
-		A(e), ae.add(t);
+		A(e), P(0), ae.add(t);
 		let n = Nt(t, L.length > 0 || !x.navTargets ? L : await x.navTargets().catch(() => []));
 		n.explicit && n.matches.length > 0 ? (I.clear(), re(n.matches), ee(!0)) : (re([]), E ? se.run(t) : I.send(t), ee(!0));
 	}, De = () => {
@@ -37968,7 +38125,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	}, Ae = () => {
 		w && !pe.current && !C && ee(!T || _e || ge.trim() === "");
 	}, je = (e) => {
-		n(e), ee(!1);
+		n(e), P(0), ee(!1);
 	}, Me = () => {
 		ue ? (le.dismiss(), ee(!1)) : S?.foldable && !(w && F) ? S.fold(!0) : (ee(!1), pe.current = !0, R.current?.focus(), pe.current = !1);
 	}, Ne = (e) => {
@@ -38021,7 +38178,8 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		domains: i,
 		excludeDomains: a,
 		excludeEntities: o,
-		limit: s,
+		limit: s + N,
+		single: N === 0,
 		controlFirst: p,
 		includeHidden: x.includeHidden
 	}) : null, [
@@ -38032,6 +38190,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		a,
 		o,
 		s,
+		N,
 		p
 	]), He = ce === null || !E ? ze : /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [ce.route === "assist" ? Be : ce.route === "status" && ce.status ? /* @__PURE__ */ (0, B.jsx)(kP, {
 		answer: ce.status,
@@ -38042,7 +38201,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		searching: !0,
 		suggestions: [],
 		onApply: () => void 0,
-		onMore: () => void 0,
+		onMore: () => P((e) => e + s),
 		columns: h
 	}) : ze, /* @__PURE__ */ (0, B.jsx)(eP, {
 		routed: ce,
