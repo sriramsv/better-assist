@@ -40,7 +40,7 @@ To fold it into a chip in the corner, add `chip: true` and `position: bottom-rig
 
 ### Coming from Generative Dash
 
-Version 0.7.0 changed the IDs, so it installs as a new integration:
+Better-Assist 0.1.0 replaces Generative Dash 0.6. The IDs changed, so it installs as a new integration:
 
 1. Note your AI settings, delete the Generative Dash integration, and remove it in HACS.
 2. Install Better-Assist as above and enter the settings again.
