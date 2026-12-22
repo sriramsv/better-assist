@@ -10,7 +10,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlparse
 
@@ -35,20 +35,11 @@ class Discovered:
     subentry_id: str
     title: str
     base_url: str
-    api_key: str
+    api_key: str = field(repr=False)
     model: str
     local: bool
     size_hint: float | None
     usable: bool
-
-    def __repr__(self) -> str:
-        key = "<redacted>" if self.api_key else "<none>"
-        return (
-            f"Discovered(source={self.source!r}, entry_id={self.entry_id!r}, subentry_id={self.subentry_id!r}, "
-            f"model={self.model!r}, base_url={self.base_url!r}, api_key={key}, local={self.local}, usable={self.usable})"
-        )
-
-    __str__ = __repr__
 
 
 def size_hint(model: str) -> float | None:
@@ -69,7 +60,7 @@ def is_local_url(url: str) -> bool:
     return ip.is_private or ip.is_loopback or ip.is_link_local
 
 
-def _valid_url(url: str) -> bool:
+def valid_url(url: str) -> bool:
     p = urlparse(url)
     return p.scheme in ("http", "https") and bool(p.netloc)
 
@@ -121,7 +112,7 @@ def discover(entries: Iterable[Mapping[str, Any]]) -> list[Discovered]:
                     model=model,
                     local=local,
                     size_hint=size_hint(model),
-                    usable=_valid_url(base_url) and (bool(key) or local),
+                    usable=valid_url(base_url) and (bool(key) or local),
                 )
             )
     return found
@@ -132,10 +123,9 @@ def _rank(d: Discovered) -> tuple[int, float, int, str]:
     return tier, -(d.size_hint or 0.0), _SOURCE_ORDER.get(d.source, 99), d.model
 
 
-def pick(discovered: Sequence[Discovered], role: str) -> Discovered | None:
-    """Best usable provider; same policy for 'plan' and 'render'. Deterministic."""
-    usable = sorted((d for d in discovered if d.usable), key=_rank)
-    return usable[0] if usable else None
+def pick(discovered: Sequence[Discovered]) -> Discovered | None:
+    """Best usable provider. Deterministic."""
+    return min((d for d in discovered if d.usable), key=_rank, default=None)
 
 
 def ha_value(d: Discovered) -> str:

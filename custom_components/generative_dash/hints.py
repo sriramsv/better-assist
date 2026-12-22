@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from typing import Any
 
@@ -20,20 +19,4 @@ def route_hints(message: str) -> list[dict[str, Any]]:
         calls.append({"tool": "search_entities", "args": {"domain": "input_boolean", "query": "presence"}})
     if _AREA.search(text):
         calls.append({"tool": "list_areas", "args": {}})
-    return dedupe_calls(calls)
-
-
-def call_key(call: dict[str, Any]) -> str:
-    return f"{call['tool']}:{json.dumps(sorted(call['args'].items()), default=str)}"
-
-
-def dedupe_calls(calls: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    seen: set[str] = set()
-    out: list[dict[str, Any]] = []
-    for c in calls:
-        k = call_key(c)
-        if k not in seen:
-            seen.add(k)
-            out.append(c)
-    return out
-
+    return calls

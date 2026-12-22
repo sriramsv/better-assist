@@ -93,10 +93,7 @@ class _StatementFilter:
                 self.lead_text += line + nl
                 return ""
             self.phase = "body"
-        elif _FENCE.match(line):
-            self.phase = "done"
-            return ""
-        elif self.depth <= 0 and line.strip() != "" and not _STATEMENT.match(line):
+        elif _FENCE.match(line) or (self.depth <= 0 and line.strip() and not _STATEMENT.match(line)):
             self.phase = "done"
             return ""
         d, self.in_string = _depth_delta(line, self.in_string)
@@ -127,11 +124,6 @@ class OutputCleaner:
 
     def flush(self) -> str:
         return self._stmts.push(self._think.flush()) + self._stmts.flush()
-
-
-def clean_render_output(text: str) -> str:
-    c = OutputCleaner()
-    return (c.push(text) + c.flush()).rstrip("\n")
 
 
 async def clean_stream(source: AsyncIterator[str]) -> AsyncIterator[str]:

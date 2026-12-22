@@ -1,8 +1,12 @@
-"""OpenAI-compatible chat completions over aiohttp. Keys never appear in errors or logs."""
+"""OpenAI-compatible chat completions over aiohttp. Keys never appear in errors or logs.
+
+Not named llm.py: Home Assistant loads <integration>/llm.py as an LLM tools platform.
+"""
 
 from __future__ import annotations
 
 import asyncio
+import codecs
 import json
 import logging
 from collections.abc import AsyncIterator, Mapping, Sequence
@@ -19,10 +23,6 @@ class LlmError(Exception):
     def __init__(self, message: str, status: int | None = None) -> None:
         super().__init__(message)
         self.status = status
-
-
-class LlmTimeoutError(LlmError):
-    pass
 
 
 @dataclass(frozen=True)
@@ -72,7 +72,7 @@ class HttpLlm:
         text = scrub(f"{type(e).__name__}: {e}", self._secrets)
         _LOGGER.warning("LLM request failed: %s", text)
         if isinstance(e, asyncio.TimeoutError):
-            return LlmTimeoutError("llm timed out")
+            return LlmError("llm timed out")
         return LlmError(text)
 
     async def _post(self, messages: list[Message], stream: bool, timeout: float) -> aiohttp.ClientResponse:
@@ -96,10 +96,11 @@ class HttpLlm:
                 data=json.dumps(body),
                 timeout=aiohttp.ClientTimeout(total=timeout),
             )
+            error_body = await res.text() if res.status >= 400 else ""
         except (aiohttp.ClientError, asyncio.TimeoutError) as e:
             raise self._err(e) from None
         if res.status >= 400:
-            detail = scrub((await res.text())[:200], self._secrets)
+            detail = scrub(error_body[:200], self._secrets)
             res.release()
             _LOGGER.warning("LLM responded %s: %s", res.status, detail)
             if res.status in (401, 403):
@@ -130,14 +131,16 @@ class HttpLlm:
     async def stream(self, messages: list[Message], timeout: float) -> AsyncIterator[str]:
         res = await self._post(messages, True, timeout)
         buf = ""
+        decoder = codecs.getincrementaldecoder("utf-8")("replace")  # a chunk can end inside a character
         try:
             async for raw in res.content.iter_any():
-                buf += raw.decode("utf-8", errors="replace")
+                buf += decoder.decode(raw)
                 *lines, buf = buf.split("\n")
                 for line in lines:
-                    delta = parse_sse_line(line)
-                    if delta:
+                    if delta := parse_sse_line(line):
                         yield delta
+            if delta := parse_sse_line(buf):
+                yield delta
         except (aiohttp.ClientError, asyncio.TimeoutError) as e:
             raise self._err(e) from None
         finally:

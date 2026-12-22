@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Awaitable, Callable
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
 from homeassistant.core import HomeAssistant
 
 from .const import DOMAIN
-from .handlers import Backend, handle_plan, handle_providers, handle_render
+from .handlers import handle_plan, handle_providers, handle_render
 
 
 def _user(request: web.Request) -> str:
@@ -23,9 +23,11 @@ class _Base(HomeAssistantView):
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
 
-    def _backend(self) -> Backend | None:
-        data: dict[str, Any] = self._hass.data.get(DOMAIN, {})
-        return data.get("backend")
+    async def _run(self, handler: Callable[..., Awaitable[web.StreamResponse]], request: web.Request) -> web.StreamResponse:
+        backend = self._hass.data.get(DOMAIN, {}).get("backend")
+        if backend is None:
+            return web.json_response({"error": "not configured"}, status=503)
+        return await handler(request, backend, _user(request))
 
 
 class PlanView(_Base):
@@ -33,10 +35,7 @@ class PlanView(_Base):
     name = "api:generative_dash:plan"
 
     async def post(self, request: web.Request) -> web.StreamResponse:
-        backend = self._backend()
-        if backend is None:
-            return web.json_response({"error": "not configured"}, status=503)
-        return await handle_plan(request, backend, _user(request))
+        return await self._run(handle_plan, request)
 
 
 class RenderView(_Base):
@@ -44,10 +43,7 @@ class RenderView(_Base):
     name = "api:generative_dash:render"
 
     async def post(self, request: web.Request) -> web.StreamResponse:
-        backend = self._backend()
-        if backend is None:
-            return web.json_response({"error": "not configured"}, status=503)
-        return await handle_render(request, backend, _user(request))
+        return await self._run(handle_render, request)
 
 
 class ProvidersView(_Base):
@@ -55,7 +51,4 @@ class ProvidersView(_Base):
     name = "api:generative_dash:providers"
 
     async def get(self, request: web.Request) -> web.StreamResponse:
-        backend = self._backend()
-        if backend is None:
-            return web.json_response({"error": "not configured"}, status=503)
-        return await handle_providers(request, backend, _user(request))
+        return await self._run(handle_providers, request)

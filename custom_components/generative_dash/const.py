@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 DOMAIN = "generative_dash"
-VERSION = "0.6.4"
+VERSION = "0.6.5"
 URL_BASE = "/generative_dash"
 CARD_JS = "generative-dash-card.js"
 
-PROVIDERS = ("auto", "openrouter", "omlx", "openai_compatible")
-MANUAL_PROVIDERS = ("openrouter", "omlx", "openai_compatible")
 LEGACY_MODELS = ("", "anthropic/claude-haiku-5.5", "Qwen3.6-35B-A3B-MLX-4bit")
 NO_PROVIDER_MSG = (
     "No AI provider found: add an AI integration in Home Assistant (llama.cpp, OpenRouter, OpenAI, Ollama) "
@@ -29,6 +27,14 @@ CONF_PLAN_MODEL = "plan_model"
 CONF_RENDER_MODEL = "render_model"
 CONF_RENDER_PROMPT = "render_prompt"
 CONF_PLAN_THINKING = "plan_thinking"
+
+# manual provider: (url option, key option)
+MANUAL = {
+    "openrouter": (CONF_OPENROUTER_URL, CONF_OPENROUTER_KEY),
+    "omlx": (CONF_OMLX_URL, CONF_OMLX_KEY),
+    "openai_compatible": (CONF_COMPAT_URL, CONF_COMPAT_KEY),
+}
+ROLES = {"plan": (CONF_PLAN_PROVIDER, CONF_PLAN_MODEL), "render": (CONF_RENDER_PROVIDER, CONF_RENDER_MODEL)}
 
 DEFAULTS: dict[str, object] = {
     CONF_PLAN_PROVIDER: "auto",

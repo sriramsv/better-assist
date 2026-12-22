@@ -37113,7 +37113,7 @@ var QN = {
 	ask: "Ask AI",
 	search: "search",
 	status: "your devices"
-}, $N = (e) => e.escalated ? e.route === "status" ? "Assist had no answer, so this comes from your devices" : "Assist had no answer, so Ask AI answered" : e.route === "status" ? "From your devices" : e.route === "search" ? e.decision.reason.startsWith("not sure") ? "Showing a search, because I was not sure what you meant" : "Showing a search" : `Answered by ${QN[e.route]}`;
+}, $N = (e) => e.escalated ? e.route === "status" ? "Assist had no answer, so this comes from your devices" : e.route === "assist" ? "No matching cards, so this is Assist's reply" : "Assist had no answer, so Ask AI answered" : e.route === "status" ? "From your devices" : e.route === "search" ? e.decision.reason.startsWith("not sure") ? "Showing a search, because I was not sure what you meant" : "Showing a search" : `Answered by ${QN[e.route]}`;
 function eP({ routed: e, pinned: t, onSwitch: n }) {
 	let r = ["assist", "ask"].filter((t) => t !== e.route);
 	return /* @__PURE__ */ (0, B.jsxs)(oC, {
@@ -37511,7 +37511,7 @@ function EP(e, t = Date.now()) {
 }
 // src/components/useRoutedAsk.ts
 var DP = (e) => e.phase === "done" && (e.error !== null || e.result?.kind === "error");
-function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i }) {
+function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, found: d, direct: f }) {
 	let [a, o] = (0, _.useState)(null), s = (0, _.useCallback)((n, r, i, a, s) => {
 		o({
 			route: n,
@@ -37519,7 +37519,7 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i }) {
 			decision: i,
 			escalated: a,
 			...s ? { status: s } : {}
-		}), n !== "ask" && e.clear(), n !== "assist" && t.cancel(), n === "ask" && e.send(r), n === "assist" && t.send(r);
+		}), n !== "ask" && e.clear(), n !== "assist" && !a && t.cancel(), n === "ask" && e.send(r), n === "assist" && t.send(r);
 	}, [e, t]), c = (0, _.useCallback)((e) => {
 		let t = e.trim();
 		if (!t) return;
@@ -37534,12 +37534,17 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i }) {
 				route: "assist",
 				reason: "no matching device, so asking Assist"
 			}, !1);
-		} else s(a.route, t, a, !1);
+		} else a.route === "search" && !d(t) ? s("assist", t, {
+			...a,
+			route: "assist",
+			reason: "nothing matched, so asking Assist"
+		}, !1) : s(a.route, t, a, !1);
 	}, [
 		s,
 		n,
 		r,
-		i
+		i,
+		d
 	]), l = (0, _.useCallback)((e) => {
 		a && a.route !== e && (EP({
 			text: a.text,
@@ -37548,7 +37553,10 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i }) {
 		}), s(e, a.text, {
 			route: e,
 			reason: "you chose this"
-		}, !1));
+		}, !1), o((e) => ({
+			...e,
+			chosen: !0
+		})));
 	}, [a, s]), u = (0, _.useCallback)(() => {
 		o(null), e.clear(), t.clear();
 	}, [e, t]);
@@ -37563,6 +37571,19 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i }) {
 		r,
 		s,
 		i
+	]), (0, _.useEffect)(() => {
+		// Ask AI built no card: show Assist's reply. After an escalation Assist has already answered, so reuse that.
+		if (!a || a.route !== "ask" || a.chosen || r !== "auto" || e.streaming || e.prompt !== a.text || !(e.error !== null || f && e.total === 0)) return;
+		a.escalated ? (e.clear(), o({
+			...a,
+			route: "assist"
+		})) : s("assist", a.text, a.decision, !0);
+	}, [
+		a,
+		e,
+		r,
+		s,
+		f
 	]), {
 		routed: a,
 		run: c,
@@ -37848,12 +37869,24 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	let x = Hh(), S = Ok(), C = S !== null && !S.expanded, w = u === "dropdown", T = t === "ask", E = v !== void 0, [D, O] = (0, _.useState)(c), [k, A] = (0, _.useState)(""), [j, M] = (0, _.useState)(c), [N, P] = (0, _.useState)(0), [F, ee] = (0, _.useState)(!1), I = a8(void 0, {
 		askRender: m,
 		limit: s
-	}), [L, te] = (0, _.useState)([]), [ne, re] = (0, _.useState)([]), ie = CN("search", g), ae = CN("ask", g), oe = JN(x, v), se = OP({
+	}), [L, te] = (0, _.useState)([]), [ne, re] = (0, _.useState)([]), ie = CN("search", g), ae = CN("ask", g), oe = JN(x, v), gt = (0, _.useCallback)((e) => zb(x.entities(), x.areas(), e, {
+		domains: i,
+		excludeDomains: a,
+		excludeEntities: o,
+		includeHidden: x.includeHidden
+	}).total > 0, [
+		x,
+		i,
+		a,
+		o
+	]), se = OP({
 		chat: I,
 		assist: oe,
 		hasAssist: E,
 		askRoute: y,
-		status: (0, _.useCallback)((e) => WP(e, x.entities(), x.areas()), [x])
+		status: (0, _.useCallback)((e) => WP(e, x.entities(), x.areas()), [x]),
+		found: gt,
+		direct: m === "direct"
 	}), { routed: ce } = se, le = qP(x, b ?? S !== null, {
 		onShow: () => {
 			I.clear(), se.clear(), re([]), S?.expand({ focus: !1 }), ee(!0);
@@ -37929,7 +37962,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	}, De = () => {
 		le.dismiss(), T ? (A(""), re([]), I.clear(), se.clear()) : Te("");
 	}, Oe = (e) => {
-		e.preventDefault(), le.dismiss(), T ? Ee(k) : Te(D);
+		e.preventDefault(), le.dismiss(), T ? Ee(k) : E && D.trim() && !gt(D) && Nt(D, L).matches.length === 0 ? (n("ask"), Ee(D)) : Te(D);
 	}, ke = (e) => {
 		le.dismiss(), T ? (A(e), w && ee(_e || e.trim() === "")) : (O(e), w && ee(e.trim() !== ""));
 	}, Ae = () => {

@@ -72,7 +72,7 @@ optional overrides: empty means use the discovered model.
 **Selection policy (Auto, both roles).** Local sources with the largest parsed model size (`35b` beats `1.5b`), then other
 local sources, then cloud. Deterministic. With a 35B and a 1.5B llama.cpp model plus OpenRouter, both roles use the 35B.
 
-**Fallbacks.** A manual provider with an empty API key falls back to discovery; if nothing usable is found, the error is
+**Fallbacks.** A manual provider with an empty API key is used as it is when its URL is local, and falls back to discovery otherwise; if nothing usable is found, the error is
 "No AI provider found: add an AI integration in Home Assistant (llama.cpp, OpenRouter, OpenAI, Ollama) or set a provider key
 in this integration's options." A 401/403 from a provider reads "provider rejected the API key (HTTP 401): set the key in the
 integration options or let Home Assistant discover one".
@@ -310,7 +310,8 @@ ask_route: auto                             # auto (default) | assist | ask
 | `show me the controls for the fan`, `dashboard for the garage` | **Ask AI** (builds cards) |
 | a keyword: `lamp`, `low battery` | the offline **search** |
 | `calendar today`, `temperature graph last 24h` | the offline search (it has the calendar and graph cards) |
-| anything the classifier is not sure about (below 80% confidence) | the offline **search**, which can never act on anything |
+| anything the classifier is not sure about (below 80% confidence) | the offline **search** |
+| anything that ends up with no matching card | **Assist**, and its reply is shown (see below) |
 
 Under the answer a small line says who answered ("Answered by Assist", "From your devices") with a one-tap **Try Ask AI instead** (or **Try Assist
 instead**). That re-sends the same text and keeps the correction on this browser (`localStorage`
@@ -325,6 +326,10 @@ there is no override.
   falls back to an offline search when no provider is reachable. Pinned to Assist, the failure is shown with a plain search of what
   you typed. (HA's built-in agent only understands fixed sentence patterns and only entities exposed to it, so it misses many everyday
   questions; an LLM-backed agent as `assist_agent` handles more.)
+- **No matching card** (in `auto`): when the search finds nothing, or Ask AI finds nothing or fails, the request goes to Assist and its
+  reply is shown, even when that reply is that it did not understand. Assist is asked once per request, and never after you chose
+  **Try Ask AI instead** yourself. In Search mode the same happens when you press Enter on a search with no results (typing alone never
+  sends anything); the card then switches to Ask.
 - **Commands run immediately**, as Assist normally does; Assist's own rules still apply (only entities you exposed to it). The
   exception is a command that probably touches a **lock, an alarm panel, or a garage / gate / door cover**: the card first shows who it
   would touch with **Run it** and **Cancel**. Assist has no dry run, so the devices are found by matching your words against the
@@ -332,7 +337,7 @@ there is no override.
   the front door") asks too, and so does a whole-home command ("lock up the house" lists your locks); questions never ask.
 - Assist answers share Ask's recent-queries list.
 
-The router is a small text classifier that runs in the browser: no network and no model call. It is at least 80% sure about most requests; anything below that goes to the offline search, which can never act on anything. Its training phrases are in English and were written for one home, so expect misses.
+The router is a small text classifier that runs in the browser: no network and no model call. It is at least 80% sure about most requests; anything below that goes to the offline search, and to Assist only when that finds nothing. Its training phrases are in English and were written for one home, so expect misses.
 
 ## Show things from automations
 

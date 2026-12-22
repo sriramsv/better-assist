@@ -9,6 +9,7 @@ get real Home Assistant cards for it. Ask a question or give a command and it ca
 
 - **Search** finds entities by name, room, type or state, with typo tolerance. It runs in the browser, with no model or network.
 - **Ask** (optional) routes each request to Assist, an AI model, the offline search or a page in Home Assistant.
+- **No card for it?** With `assist_agent` set, a request that matches nothing gets the reply from Assist instead.
 - **Automations** can show messages and cards on it with the `generative_dash_show` event.
 - Calendar questions show a calendar, and words like `graph` or `last 24h` add a history graph.
 
@@ -49,7 +50,7 @@ Ollama), or a URL and key you set in this integration's options.
 
 ## Privacy
 
-Search stays in your browser. Ask AI sends your request and matching entity summaries to the configured provider; with a
+Search stays in your browser, except that with `assist_agent` set, pressing Enter on a search with no results sends it to Assist. Ask AI sends your request and matching entity summaries to the configured provider; with a
 local model for both stages nothing leaves your network. API keys are kept in Home Assistant and never sent to the browser.
 
 ## Troubleshooting
@@ -63,4 +64,5 @@ local model for both stages nothing leaves your network. API keys are kept in Ho
 
 ## Source code
 
-This repository ships the card as a built bundle. Its source and tests are not included, so the card cannot be rebuilt from here.
+This repository ships the card as a built bundle. Its source is not included, so the card cannot be rebuilt from here; changes since
+0.6.5 are made in the bundle itself. How to run the tests is at the top of each file in `tests/`.

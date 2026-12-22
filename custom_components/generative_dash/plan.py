@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from typing import Any
@@ -10,7 +9,7 @@ from typing import Any
 from .catalog import CATALOG_TEXT, PLAN_EXAMPLES, PLAN_RULES, validate_calls
 from .const import MAX_CALLS, PLAN_TIMEOUT
 from .hints import route_hints
-from .llm import Llm, LlmError, Message
+from .llm_client import Llm, LlmError, Message
 from .repair import repair_json, split_repeated_tools
 
 _LOGGER = logging.getLogger(__name__)
@@ -68,16 +67,10 @@ async def make_plan(llm: Llm, message: str) -> tuple[list[dict[str, Any]], bool]
         calls, raw, ok = await _attempt(llm, base)
         if not ok:
             retry = [*base, {"role": "assistant", "content": raw[:2000] or "(empty)"}, {"role": "user", "content": RETRY_NUDGE}]
-            calls, _raw, ok = await _attempt(llm, retry)
-            if not ok:
-                calls = []
+            calls, _, _ = await _attempt(llm, retry)
     except LlmError as e:
         _LOGGER.warning("plan llm failed: %s", e)
         calls = []
     if calls:
         return calls, False
     return route_hints(message), True
-
-
-def plan_json(calls: list[dict[str, Any]]) -> str:
-    return json.dumps({"calls": calls})

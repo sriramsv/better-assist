@@ -64,6 +64,11 @@ def _schema(d: dict[str, Any], options: list[dict[str, str]]) -> vol.Schema:
     )
 
 
+def _form(flow: Any, step_id: str, values: dict[str, Any], errors: dict[str, str]) -> config_entries.ConfigFlowResult:
+    stored = [values.get(c.CONF_PLAN_PROVIDER, ""), values.get(c.CONF_RENDER_PROVIDER, "")]
+    return flow.async_show_form(step_id=step_id, data_schema=_schema(values, provider_options(flow.hass, stored)), errors=errors)
+
+
 class GenerativeDashFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
     VERSION = 1
 
@@ -75,10 +80,7 @@ class GenerativeDashFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
             errors = validate_input(user_input)
             if not errors:
                 return self.async_create_entry(title="Generative Dash", data=user_input)
-        form = user_input or {}
-        stored = [form.get(c.CONF_PLAN_PROVIDER, ""), form.get(c.CONF_RENDER_PROVIDER, "")]
-        schema = _schema(form, provider_options(self.hass, stored))
-        return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+        return _form(self, "user", user_input or {}, errors)
 
     @staticmethod
     @callback
@@ -97,12 +99,8 @@ RELOADS_ITSELF = _OptionsBase is not config_entries.OptionsFlow
 class GenerativeDashOptions(_OptionsBase):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         errors: dict[str, str] = {}
-        current = {**self.config_entry.data, **self.config_entry.options}
         if user_input is not None:
             errors = validate_input(user_input)
             if not errors:
                 return self.async_create_entry(title="", data=user_input)
-        form = user_input or current
-        stored = [form.get(c.CONF_PLAN_PROVIDER, ""), form.get(c.CONF_RENDER_PROVIDER, "")]
-        schema = _schema(form, provider_options(self.hass, stored))
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+        return _form(self, "init", user_input or {**self.config_entry.data, **self.config_entry.options}, errors)

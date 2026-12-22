@@ -11,7 +11,7 @@ from typing import Any
 from .catalog import TOOLS
 from .clean import clean_stream, has_statement
 from .const import MAX_ARRAY, MAX_STRING, MAX_TOTAL_CHARS, RENDER_TIMEOUT
-from .llm import Llm, LlmError, Message
+from .llm_client import Llm, LlmError, Message
 
 _LOGGER = logging.getLogger(__name__)
 _PROMPTS: dict[str, str] = json.loads((Path(__file__).parent / "prompts.json").read_text(encoding="utf-8"))
@@ -54,12 +54,12 @@ def validate_results(results: Any) -> list[dict[str, Any]]:
 
 def _fit(results: list[dict[str, Any]]) -> str:
     data = json.dumps(results) if results else "[] (no data was fetched)"
-    while len(data) > MAX_TOTAL_CHARS and results:
-        results = [{**r, "result": _shrink(r["result"])} for r in results]
-        data = json.dumps(results)
-        if len(data) > MAX_TOTAL_CHARS and all(r["result"] == "[truncated]" for r in results):
-            return data[:MAX_TOTAL_CHARS]
-    return data
+    while len(data) > MAX_TOTAL_CHARS:
+        shrunk = [{**r, "result": _shrink(r["result"])} for r in results]
+        if shrunk == results:  # only the args are left, and they do not shrink
+            break
+        results, data = shrunk, json.dumps(shrunk)
+    return data[:MAX_TOTAL_CHARS]
 
 
 def _shrink(result: Any) -> Any:
@@ -67,7 +67,7 @@ def _shrink(result: Any) -> Any:
         return result[: len(result) // 2]
     if isinstance(result, str) and len(result) > 200:
         return result[:200]
-    return "[truncated]" if result not in (None, "[truncated]") else result
+    return None if result is None else "[truncated]"
 
 
 def build_render_messages(message: str, results: list[dict[str, Any]], mode: str = "full") -> list[Message]:
