@@ -1,4 +1,4 @@
-# Generative Dash reference
+# Better-Assist reference
 
 [Back to the README](../README.md)
 
@@ -158,7 +158,7 @@ Standard HA keys are accepted and ignored by the parser: `grid_options`, `layout
 to any size.
 
 The integration's own options (provider, model, API keys) are not card options; they are set under
-Settings, Devices & services, Generative Dash. See "AI provider".
+Settings, Devices & services, Better-Assist. See "AI provider".
 
 Invalid options throw a config error. A visual editor (`ha-form`) offers mode,
 domains, query, limit, title and height, with the pinned view, `pinned_entities` and the toggles under an expandable **Advanced** section, plus a **Domain cards** section (below the form) listing every domain in your HA with its entity count, the default card, a card-type override (written to `cards`) and a Reset button; overridden domains are marked and sorted first.

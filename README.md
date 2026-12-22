@@ -1,4 +1,7 @@
-# Generative Dash
+# Better-Assist
+
+Formerly Generative Dash. The IDs keep the old name, so existing setups keep working: the card type `custom:generative-dash-card`, the
+`generative_dash` integration and the `generative_dash_show` event.
 
 A Home Assistant integration and Lovelace card that turns a search box into a dashboard. Type what you are looking for and
 get real Home Assistant cards for it. Ask a question or give a command and it can hand it to Assist or to an AI model.
@@ -25,8 +28,8 @@ Screenshots use Home Assistant's demo devices.
 ## Install
 
 1. In HACS, open the three-dot menu, choose **Custom repositories**, add `https://github.com/sriramsv/generative-dash` as an **Integration**.
-2. Find **Generative Dash**, select **Download**, and restart Home Assistant.
-3. Go to **Settings > Devices & services > Add integration > Generative Dash**.
+2. Find **Better-Assist**, select **Download**, and restart Home Assistant.
+3. Go to **Settings > Devices & services > Add integration > Better-Assist**.
 4. Add the card to a dashboard. No Lovelace resource is needed.
 
 ```yaml

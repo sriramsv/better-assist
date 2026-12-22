@@ -19240,7 +19240,7 @@ var Jh = () => (0, _.useContext)(Kh), Yh = {
 	413: "the request was too large",
 	415: "the request had an unsupported content type",
 	429: "too many requests, wait a moment and try again",
-	503: "the Generative Dash integration is not configured"
+	503: "the Better-Assist integration is not configured"
 };
 function Xh(e, t) {
 	let n = Yh[e] ?? (e >= 500 ? "the server failed to handle the request" : null);
@@ -38978,7 +38978,7 @@ function VF(e) {
 	let t = e.customCards ?? [];
 	t.some((e) => e.type === "generative-dash-card") || (e.customCards = [...t, {
 		type: BF,
-		name: "Generative Dash",
+		name: "Better-Assist",
 		description: "Search your entities, get the right card for each result",
 		preview: !1
 	}]);

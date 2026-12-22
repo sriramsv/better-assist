@@ -1,4 +1,4 @@
-"""Generative Dash: a search-first Lovelace card (plus optional LLM plan/render endpoints for Ask AI)."""
+"""Better-Assist: a search-first Lovelace card (plus optional LLM plan/render endpoints for Ask AI)."""
 
 from __future__ import annotations
 

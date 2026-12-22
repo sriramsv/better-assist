@@ -79,7 +79,7 @@ class GenerativeDashFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
         if user_input is not None:
             errors = validate_input(user_input)
             if not errors:
-                return self.async_create_entry(title="Generative Dash", data=user_input)
+                return self.async_create_entry(title="Better-Assist", data=user_input)
         return _form(self, "user", user_input or {}, errors)
 
     @staticmethod

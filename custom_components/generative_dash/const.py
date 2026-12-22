@@ -1,4 +1,4 @@
-"""Constants for Generative Dash."""
+"""Constants for Better-Assist."""
 
 from __future__ import annotations
 
