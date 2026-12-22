@@ -53,10 +53,13 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		route: () => root().querySelector("[data-route]")?.getAttribute("data-route"),
 		click: (selector) => root().querySelector(selector).click(),
 		clickText: (label) => [...root().querySelectorAll("button")].find((b) => b.textContent === label).click(),
-		submit(value) {
+		type(value) {
 			const input = root().querySelector("input");
 			Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value").set.call(input, value);
 			input.dispatchEvent(new window.Event("input", { bubbles: true }));
+		},
+		submit(value) {
+			this.type(value);
 			setTimeout(() => root().querySelector("form").dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true })), 30);
 		},
 	};
@@ -88,11 +91,19 @@ test("Ask AI without a match shows the Assist answer", async (t) => {
 
 test("when nothing can answer, Assist's own reply is shown and each is asked once", async (t) => {
 	const card = await open(t, { reply: speech("error", UNKNOWN) });
-	card.submit("zzqx");
+	card.submit("which zzqx is on");
 	await until(() => card.log.plan.length === 1 && card.text().includes(UNKNOWN), "the Assist reply");
 	await new Promise((r) => setTimeout(r, 300));
 	assert.deepEqual([card.log.assist.length, card.log.plan.length], [1, 1]);
 	assert.ok(card.text().includes(UNKNOWN));
+});
+
+test("a search without a match never costs an Ask AI call", async (t) => {
+	const card = await open(t, { reply: speech("error", UNKNOWN) });
+	card.submit("zzqx");
+	await until(() => card.text().includes(UNKNOWN), "the Assist reply");
+	await new Promise((r) => setTimeout(r, 300));
+	assert.deepEqual([card.log.assist.length, card.log.plan.length], [1, 0]);
 });
 
 test("choosing Ask AI by hand never sends the command to Assist again", async (t) => {
@@ -265,4 +276,29 @@ test("history: a control answers before a sensor that shares its name", async (t
 	card.submit("when did the garage last open");
 	await until(() => card.text().includes("Garage door last opened"), "the history answer");
 	assert.deepEqual([...card.log.history[0].entity_ids], ["cover.garage"]);
+});
+
+for (const results of ["dropdown", "inline"]) {
+	test(`Ask shows matches while typing and sends nothing (${results})`, async (t) => {
+		const card = await open(t, { config: { results }, states: MANY });
+		card.type("desk lamp");
+		await until(() => card.text().includes("2 results"), "live results");
+		assert.equal(card.route(), undefined);
+		card.type("turn off zzqx");
+		await until(() => card.text().includes("Press Enter to ask"), "the Enter hint");
+		assert.deepEqual([card.log.assist.length, card.log.plan.length], [0, 0]);
+	});
+}
+
+test("Ask: Enter replaces the live matches with the answer, and editing brings them back", async (t) => {
+	const card = await open(t, { states: MANY });
+	card.submit("which lights are on");
+	await until(() => card.text().includes("It is a fine day"), "the Assist answer");
+	assert.doesNotMatch(card.text(), /\d+ results?/);
+	card.type("twin");
+	await until(() => card.text().includes("2 results"), "live results");
+	assert.ok(!card.text().includes("It is a fine day"));
+	card.type("which lights are on");
+	await until(() => card.text().includes("It is a fine day"), "the same answer");
+	assert.equal(card.log.assist.length, 1);
 });

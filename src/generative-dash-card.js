@@ -36752,7 +36752,7 @@ function lN(e) {
 }
 // src/components/SearchBody.tsx
 var uN = "Try a room, a device type or a state: \"lights on in the kitchen\", \"bedroom temperature\", \"locks\", \"low battery\".";
-function dN({ result: e, searching: t, suggestions: n, onApply: r, onMore: i, listbox: a = !1, columns: o, recent: s = !1, onForget: c, nav: l, onNavigate: u }) {
+function dN({ result: e, searching: t, suggestions: n, onApply: r, onMore: i, listbox: a = !1, columns: o, recent: s = !1, onForget: c, nav: l, onNavigate: u, hint: v = uN }) {
 	let d = IO() !== null && RO(), f = (0, _.useMemo)(() => d ? "" : lN(e.hits), [d, e.hits]), p = (0, _.useMemo)(() => f ? /* @__PURE__ */ (0, B.jsx)(_S, {
 		response: f,
 		library: uk,
@@ -36833,7 +36833,7 @@ function dN({ result: e, searching: t, suggestions: n, onApply: r, onMore: i, li
 		g ?? /* @__PURE__ */ (0, B.jsxs)(Ou, {
 			color: "text.secondary",
 			role: "status",
-			children: ["Nothing matches. ", uN]
+			children: ["Nothing matches. ", v]
 		}),
 		e.hasMore ? /* @__PURE__ */ (0, B.jsx)(ZS, {
 			size: "small",
@@ -37587,7 +37587,7 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history:
 			...a,
 			route: "assist",
 			reason: "nothing matched, so asking Assist"
-		}, !1) : s(a.route, t, a, !1);
+		}, !0) : s(a.route, t, a, !1);
 	}, [
 		s,
 		n,
@@ -38021,7 +38021,7 @@ var XP = [
 	"& .Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "var(--primary-color, currentColor)" }
 }, $P = 480, eF = (e) => e ? [...e.querySelectorAll("[data-option]")] : [], tF = (e) => e instanceof Element && e.closest("[role=dialog], [role=alertdialog]") !== null;
 function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDomains: a, excludeEntities: o, limit: s = 24, initialQuery: c = "", suggestions: l, results: u = "dropdown", below: d, showHeadings: f, controlFirst: p = !0, askRender: m = "direct", columns: h, recentQueries: g = 6, assistAgent: v, askRoute: y = "auto", showEvents: b }) {
-	let x = Hh(), S = Ok(), C = S !== null && !S.expanded, w = u === "dropdown", T = t === "ask", E = v !== void 0, [D, O] = (0, _.useState)(c), [k, A] = (0, _.useState)(""), [j, M] = (0, _.useState)(c), [N, P] = (0, _.useState)(0), [F, ee] = (0, _.useState)(!1), I = a8(void 0, {
+	let x = Hh(), S = Ok(), C = S !== null && !S.expanded, w = u === "dropdown", T = t === "ask", E = v !== void 0, [D, O] = (0, _.useState)(c), [sent, setSent] = (0, _.useState)(""), [k, A] = (0, _.useState)(""), [j, M] = (0, _.useState)(c), [N, P] = (0, _.useState)(0), [F, ee] = (0, _.useState)(!1), I = a8(void 0, {
 		askRender: m,
 		limit: s
 	}), [L, te] = (0, _.useState)([]), [ne, re] = (0, _.useState)([]), ie = CN("search", g), ae = CN("ask", g), oe = JN(x, v), gt = (0, _.useCallback)((e) => zb(x.entities(), x.areas(), e, {
@@ -38050,14 +38050,14 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		onExpire: () => {
 			ee(!1), S?.fold(!1);
 		}
-	}), { pushed: ue } = le, de = (0, _.useSyncExternalStore)(e.subscribe, e.snapshot, e.snapshot), fe = (0, _.useRef)(null), R = (0, _.useRef)(null), z = (0, _.useRef)(null), pe = (0, _.useRef)(!1), me = (0, _.useId)(), he = Au(fe), ge = T ? k : D, _e = ue !== null || ce !== null || I.output !== "" || I.streaming || I.error !== null || ne.length > 0, ve = ge.trim() !== "";
+	}), { pushed: ue } = le, de = (0, _.useSyncExternalStore)(e.subscribe, e.snapshot, e.snapshot), fe = (0, _.useRef)(null), R = (0, _.useRef)(null), z = (0, _.useRef)(null), pe = (0, _.useRef)(!1), me = (0, _.useId)(), he = Au(fe), ge = T ? k : D, _e = ue !== null || ce !== null || I.output !== "" || I.streaming || I.error !== null || ne.length > 0, ve = ge.trim() !== "", live = T && ve && ge.trim() !== sent, asking = T && !live;
 	(0, _.useEffect)(() => {
-		if (D === j) return;
+		if (ge === j) return;
 		let e = setTimeout(() => {
-			M(D), P(0);
+			M(ge), P(0);
 		}, 150);
 		return () => clearTimeout(e);
-	}, [D, j]);
+	}, [ge, j]);
 	let ye = (0, _.useMemo)(() => zb(x.entities(), x.areas(), j, {
 		domains: i,
 		excludeDomains: a,
@@ -38086,8 +38086,8 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 			e = !1;
 		};
 	}, [x, ve]);
-	let be = (0, _.useMemo)(() => T ? Mt : Nt(j, L), [
-		T,
+	let be = (0, _.useMemo)(() => asking ? Mt : Nt(j, L), [
+		asking,
 		j,
 		L
 	]), xe = (0, _.useCallback)(() => {
@@ -38113,29 +38113,29 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	}, Ee = async (e) => {
 		let t = e.trim();
 		if (!t || I.streaming) return;
-		A(e), P(0), ae.add(t);
+		A(e), setSent(t), P(0), ae.add(t);
 		let n = Nt(t, L.length > 0 || !x.navTargets ? L : await x.navTargets().catch(() => []));
 		n.explicit && n.matches.length > 0 ? (I.clear(), re(n.matches), ee(!0)) : (re([]), E ? se.run(t) : I.send(t), ee(!0));
 	}, De = () => {
-		le.dismiss(), T ? (A(""), re([]), I.clear(), se.clear()) : Te("");
+		le.dismiss(), T ? (A(""), setSent(""), re([]), I.clear(), se.clear()) : Te("");
 	}, Oe = (e) => {
 		e.preventDefault(), le.dismiss(), T ? Ee(k) : E && D.trim() && !gt(D) && Nt(D, L).matches.length === 0 ? (n("ask"), Ee(D)) : Te(D);
 	}, ke = (e) => {
-		le.dismiss(), T ? (A(e), w && ee(_e || e.trim() === "")) : (O(e), w && ee(e.trim() !== ""));
+		le.dismiss(), T ? (A(e), w && ee(!0)) : (O(e), w && ee(e.trim() !== ""));
 	}, Ae = () => {
-		w && !pe.current && !C && ee(!T || _e || ge.trim() === "");
+		w && !pe.current && !C && ee(!0);
 	}, je = (e) => {
 		n(e), P(0), ee(!1);
 	}, Me = () => {
 		ue ? (le.dismiss(), ee(!1)) : S?.foldable && !(w && F) ? S.fold(!0) : (ee(!1), pe.current = !0, R.current?.focus(), pe.current = !1);
 	}, Ne = (e) => {
-		e.key === "Escape" ? (e.stopPropagation(), Me()) : e.key === "ArrowDown" && w && !T && (ee(!0), eF(z.current)[0]?.focus(), eF(z.current).length > 0 && e.preventDefault());
+		e.key === "Escape" ? (e.stopPropagation(), Me()) : e.key === "ArrowDown" && w && !asking && (ee(!0), eF(z.current)[0]?.focus(), eF(z.current).length > 0 && e.preventDefault());
 	}, Pe = (e) => {
 		if (e.key === "Escape" && !tF(e.target)) {
 			e.stopPropagation(), Me();
 			return;
 		}
-		if (T || e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+		if (asking || e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
 		let t = eF(z.current), n = t.findIndex((t) => t === e.target || t.contains(e.target));
 		n < 0 || (e.preventDefault(), e.key === "ArrowUp" && n === 0 ? R.current?.focus() : t[Math.min(t.length - 1, Math.max(0, n + (e.key === "ArrowDown" ? 1 : -1)))]?.focus());
 	}, Fe = T ? ae : ie, Ie = Fe.list.length > 0, Le = (e) => Ie ? Fe.list : l ?? e, Re = /* @__PURE__ */ (0, B.jsx)(dN, {
@@ -38146,7 +38146,8 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		onForget: Fe.forget,
 		nav: be,
 		onNavigate: xe,
-		onApply: Te,
+		onApply: T ? ke : Te,
+		hint: live ? "Press Enter to ask." : void 0,
 		onMore: () => P((e) => e + s),
 		listbox: w,
 		columns: h
@@ -38216,7 +38217,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		},
 		onEngage: le.engage,
 		onNavigate: xe
-	}) : null) ?? (T ? He : Re), We = d != null && d !== !1, Ge = !w && (We ? T || ue !== null ? _e : j.trim() !== "" : !0);
+	}) : null) ?? (asking ? He : Re), We = d != null && d !== !1, Ge = !w && (We ? asking || ue !== null ? _e : j.trim() !== "" : !0);
 	return /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [
 		/* @__PURE__ */ (0, B.jsx)(yu, {
 			ref: fe,
@@ -38246,7 +38247,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 						...w ? {
 							"aria-expanded": F,
 							"aria-controls": me,
-							...T ? {} : {
+							...asking ? {} : {
 								role: "combobox",
 								"aria-haspopup": "listbox",
 								"aria-autocomplete": "list"
@@ -38300,8 +38301,8 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 			anchor: fe.current,
 			barWidth: he,
 			id: me,
-			role: T ? "region" : "listbox",
-			label: T ? "Ask AI answer" : "Search results",
+			role: asking ? "region" : "listbox",
+			label: asking ? "Ask AI answer" : "Search results",
 			panelRef: z,
 			onKeyDown: Pe,
 			children: Ue

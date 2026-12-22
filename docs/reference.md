@@ -331,6 +331,11 @@ there is no override.
   device and one of: opened, closed, locked, unlocked, armed, disarmed, turned on, turned off, arrived home, left home, changed. The card
   reads the last day, then the last 31 days; it can only go back as far as your recorder keeps history (10 days by default). Restarts are
   not counted as changes. With no single match it answers for the best 3; more than 6 possible devices, or a failed read, goes to Assist.
+- **While you type**, Ask shows the same live matches as Search, found in the browser. Enter sends the request.
+- **Calls per request**: typing makes none. Pressing Enter makes at most one Ask AI call (two with `ask_render: model`) and one Assist
+  call, and many requests need neither. An unusable model reply is not retried; the offline search stands in.
+- **When Ask AI is skipped**: if the search found nothing and Assist could not help either, Assist's reply is shown. **Try Ask AI instead**
+  still asks it.
 - **No matching card** (in `auto`): when the search finds nothing, or Ask AI finds nothing or fails, the request goes to Assist and its
   reply is shown, even when that reply is that it did not understand. Assist is asked once per request, and never after you chose
   **Try Ask AI instead** yourself. In Search mode the same happens when you press Enter on a search with no results (typing alone never

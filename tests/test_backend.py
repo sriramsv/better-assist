@@ -99,6 +99,20 @@ class Http(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(statuses, [400, 400, 200, 429])
 
 
+class OneCall(unittest.IsolatedAsyncioTestCase):
+    async def test_unusable_reply_costs_one_model_call(self) -> None:
+        class Prose:
+            calls = 0
+
+            async def complete(self, messages, timeout):
+                self.calls += 1
+                return "I would look at the lights."
+
+        llm = Prose()
+        calls, degraded = await plan.make_plan(llm, "kitchen lights")
+        self.assertEqual((llm.calls, degraded, calls[0]["args"]["domain"]), (1, True, "light"))
+
+
 class Pure(unittest.TestCase):
     def test_no_module_is_mistaken_for_an_ha_llm_platform(self) -> None:
         self.assertFalse((ROOT / "llm.py").exists())
