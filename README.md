@@ -27,7 +27,7 @@ Screenshots use Home Assistant's demo devices.
 
 ## Install
 
-1. In HACS, open the three-dot menu, choose **Custom repositories**, add `https://github.com/sriramsv/generative-dash` as an **Integration**.
+1. In HACS, open the three-dot menu, choose **Custom repositories**, add `https://github.com/sriramsv/better-assist` as an **Integration**.
 2. Find **Better-Assist**, select **Download**, and restart Home Assistant.
 3. Go to **Settings > Devices & services > Add integration > Better-Assist**.
 4. Add the card to a dashboard. No Lovelace resource is needed.
