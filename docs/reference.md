@@ -417,7 +417,7 @@ partial name, or two devices with the same name still show the list. Controls ar
 Result cards (Search, Ask AI and `pinned_entities`) wrap to columns by the width of the card or popover:
 **1 column** under 320px, **2 columns** up to 720px (every card-sized popover, so 4 results wrap to **2x2**), and
 auto-fill (about 170px per card) when wider. Set `columns: 1..6` to force a fixed count whatever the width, for example
-`columns: 2` for a 2x2 Ask chip. This is separate from `grid_options.columns`, which is the card's size in the sections
+`columns: 2` for a 2x2 Ask chip. A single result always uses the full width. This is separate from `grid_options.columns`, which is the card's size in the sections
 layout.
 
 ## Resizing

@@ -34377,7 +34377,7 @@ var ok = (e) => ({
 	opacity: .85
 };
 function ck({ hits: e, graph: t, calendar: n, listbox: r = !1, columns: i }) {
-	let a = IO(), o = (0, _.useRef)(null), s = ku(Au(o), i), c = ok(s), l = e.map((e) => ({
+	let a = IO(), o = (0, _.useRef)(null), w = Au(o), s = e.length === 1 ? 1 : ku(w, i), c = ok(s), l = e.map((e) => ({
 		entity: e.entity,
 		...DO(e.entity, {
 			pins: a?.pins,
@@ -34480,7 +34480,7 @@ var lk = c6([
 				blocks: a6(lk)
 			}),
 			component: ({ props: e, renderNode: t }) => {
-				let n = ZO(), r = QO(n), i = (e) => n.cardResults && n.controlFirst !== !1 ? rk(e) : e, a = (0, _.useRef)(null), o = Au(a), s = n.cardResults ? ku(o, n.columns) : void 0, c = s === void 0 ? void 0 : {
+				let n = ZO(), r = QO(n), i = (e) => n.cardResults && n.controlFirst !== !1 ? rk(e) : e, a = (0, _.useRef)(null), o = Au(a), l = i(r ? tk(e.blocks) : e.blocks), s = n.cardResults ? l.length === 1 ? 1 : ku(o, n.columns) : void 0, c = s === void 0 ? void 0 : {
 					gridTemplateColumns: ok(s).gridTemplateColumns,
 					gap: "8px"
 				};
@@ -34502,7 +34502,7 @@ var lk = c6([
 							...c,
 							"& > section": { gridColumn: "1 / -1" }
 						},
-						children: t(i(r ? tk(e.blocks) : e.blocks))
+						children: t(l)
 					})]
 				});
 			}

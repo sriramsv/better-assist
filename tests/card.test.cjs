@@ -17,13 +17,19 @@ async function until(check, what, ms = 4000) {
 	assert.fail(`timed out waiting for ${what}`);
 }
 
-async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history } = {}) {
+async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false } = {}) {
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
 	const log = { assist: [], plan: [], history: [] };
 	window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
-	window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
+	window.ResizeObserver = class {
+		constructor(callback) { this.callback = callback; }
+		observe() { this.callback([{ contentRect: { width: 500 } }]); }
+		unobserve() {}
+		disconnect() {}
+	};
+	if (native) window.loadCardHelpers = async () => ({ createCardElement: () => window.document.createElement("div") });
 	Object.assign(window, { fetch: async () => assert.fail("unexpected fetch"), TextDecoder, TextEncoder, Response, structuredClone });
 	window.eval(BUNDLE);
 	const card = window.document.createElement("generative-dash-card");
@@ -52,6 +58,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		},
 		route: () => root().querySelector("[data-route]")?.getAttribute("data-route"),
 		click: (selector) => root().querySelector(selector).click(),
+		columns: () => root().querySelector("[data-columns]")?.getAttribute("data-columns"),
 		clickText: (label) => [...root().querySelectorAll("button")].find((b) => b.textContent === label).click(),
 		type(value) {
 			const input = root().querySelector("input");
@@ -302,3 +309,20 @@ test("Ask: Enter replaces the live matches with the answer, and editing brings t
 	await until(() => card.text().includes("It is a fine day"), "the same answer");
 	assert.equal(card.log.assist.length, 1);
 });
+
+for (const [what, submit, native, single] of [
+	["a search result", "desk lamp", true, true],
+	["several search results", "desk", true, false],
+	["a history answer", "when did the garage last open", true, true],
+	["an Ask AI card", "show me the controls for the desk lamp", false, true],
+	["several Ask AI cards", "show me the controls for the desk", false, false],
+]) {
+	test(`${what} uses ${single ? "the full width" : "two columns"}`, async (t) => {
+		const calls = [{ tool: "search_entities", args: { query: submit.includes("lamp") ? "desk lamp" : "desk" } }];
+		const card = await open(t, { states: MANY, native, calls, history: past({}) });
+		card.submit(submit);
+		await until(() => card.route() && card.columns(), "the result grid");
+		await new Promise((r) => setTimeout(r, 200));
+		assert.equal(card.columns(), single ? "1" : "2");
+	});
+}
