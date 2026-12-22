@@ -9,6 +9,7 @@ from typing import Any
 
 from aiohttp import web
 
+from .answer import clean_devices, make_answer
 from .const import MAX_BODY_BYTES, MAX_MESSAGE
 from .llm_client import Llm
 from .plan import make_plan
@@ -62,7 +63,11 @@ async def handle_plan(request: web.Request, backend: Backend, user: str) -> web.
     body, error = await _read_body(request, backend.limiter, user)
     if error:
         return error
-    calls, degraded = await make_plan(backend.plan_llm, body["message"])
+    if devices := clean_devices(body.get("devices")):
+        now = body["now"][:60] if isinstance(body.get("now"), str) else "unknown"
+        calls, degraded = await make_answer(backend.plan_llm, body["message"], devices, now)
+    else:
+        calls, degraded = await make_plan(backend.plan_llm, body["message"])
     return web.json_response({"calls": calls, "degraded": degraded}, headers=_NO_STORE)
 
 

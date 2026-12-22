@@ -15,7 +15,7 @@ _pkg = types.ModuleType("gd")  # a stand-in package, so __init__.py (which needs
 _pkg.__path__ = [str(ROOT)]
 sys.modules["gd"] = _pkg
 
-from gd import clean, discover, handlers, llm_client, plan, ratelimit, render, resolve, validate  # noqa: E402
+from gd import answer, clean, discover, handlers, llm_client, plan, ratelimit, render, resolve, validate  # noqa: E402
 
 CLOUD = {
     "domain": "open_router", "entry_id": "e", "title": "OR", "loaded": True, "disabled": False, "data": {"api_key": "k"},
@@ -54,8 +54,18 @@ class Http(unittest.IsolatedAsyncioTestCase):
             content = '{"calls":[{"tool":"search_entities","args":{"query":"garage"}}]}'
             return web.json_response({"choices": [{"message": {"content": content}}]})
 
+        async def tool_ok(request: web.Request) -> web.Response:
+            body = await request.json()
+            self.bodies.append(body)
+            if "tool_choice" in body:
+                return web.Response(status=400)
+            args = '{"answer":"The Desk Lamp is on.","entity_ids":["light.desk","light.made_up","light.desk"]}'
+            call = {"type": "function", "function": {"name": "show_cards", "arguments": args}}
+            return web.json_response({"choices": [{"message": {"content": None, "tool_calls": [call]}}]})
+
+        self.bodies: list[dict] = []
         app = web.Application()
-        for name, handler in (("split", split), ("stalled", stalled_error), ("plan", plan_ok)):
+        for name, handler in (("split", split), ("stalled", stalled_error), ("plan", plan_ok), ("tool", tool_ok)):
             app.router.add_post(f"/{name}/chat/completions", handler)
         self.runner = web.AppRunner(app)
         await self.runner.setup()
@@ -81,6 +91,22 @@ class Http(unittest.IsolatedAsyncioTestCase):
     async def test_plan_retries_without_extra_body(self) -> None:
         calls, degraded = await plan.make_plan(self.client("plan", {"chat_template_kwargs": {}}), "garage")
         self.assertEqual((calls, degraded), ([{"tool": "search_entities", "args": {"query": "garage"}}], False))
+
+    async def test_answer_is_a_checked_tool_call(self) -> None:
+        devices = answer.clean_devices(["light.desk | Desk Lamp |  | light |\non", "not a device", 5])
+        self.assertEqual(devices, ["light.desk | Desk Lamp | | light | on"])
+        client = self.client("tool")
+        for sent in (2, 3):  # a provider that refuses tool_choice is asked without it, and remembered
+            calls, degraded = await answer.make_answer(client, "is the desk lamp on", devices, "now")
+            args = {"answer": "The Desk Lamp is on.", "entity_ids": ["light.desk"]}
+            self.assertEqual((calls, degraded), ([{"tool": "show_cards", "args": args}], False))
+            self.assertEqual(len(self.bodies), sent)
+        self.assertEqual(self.bodies[-1]["tools"], [answer.SHOW_CARDS])
+        self.assertIn("light.desk | Desk Lamp", self.bodies[-1]["messages"][1]["content"])
+
+    async def test_answer_failure_is_degraded(self) -> None:
+        for name in ("stalled", "plan"):  # an error, and a reply that is not a show_cards call
+            self.assertEqual(await answer.make_answer(self.client(name), "x", ["light.a | A"], "now"), ([], True))
 
     async def test_handlers_validate_then_answer(self) -> None:
         client = self.client("plan")
@@ -114,6 +140,11 @@ class OneCall(unittest.IsolatedAsyncioTestCase):
 
 
 class Pure(unittest.TestCase):
+    def test_answer_written_as_text_is_read(self) -> None:
+        text = '<think>{hm}</think>{"name":"show_cards","arguments":{"answer":"Yes.","entity_ids":["light.a","light.b"]}}'
+        self.assertEqual(answer.parse_answer(text, ["light.a | A"]), {"answer": "Yes.", "entity_ids": ["light.a"]})
+        self.assertIsNone(answer.parse_answer("The lamp is on.", ["light.a | A"]))
+
     def test_no_module_is_mistaken_for_an_ha_llm_platform(self) -> None:
         self.assertFalse((ROOT / "llm.py").exists())
 

@@ -24465,6 +24465,33 @@ function Yb(e, t) {
 		return { error: "tool failed" };
 	}
 }
+// src/host/aiDevices.ts
+var AI_DOMAINS = /* @__PURE__ */ new Set("light.cover.lock.climate.fan.media_player.vacuum.lawn_mower.camera.alarm_control_panel.water_heater.humidifier.valve.siren.person.timer.weather.input_select.input_boolean.scene.script.todo".split(".")), AI_CLASSES = /* @__PURE__ */ new Set("door.garage_door.window.opening.lock.motion.occupancy.presence.moisture.gas.smoke.carbon_monoxide.temperature.humidity".split(".")), AI_CLOSEST = 60, AI_MOST = 400;
+// "entity_id | name | room | kind | state", with the state in the words the card uses ("open", "on at 40%").
+function deviceLine(e) {
+	let t = BP(e), n = `${e.name} is `, r = t.startsWith(n) ? t.slice(n.length) : e.state;
+	return [
+		e.entity_id,
+		e.name,
+		e.area ?? "",
+		e.device_class ?? e.domain,
+		r
+	].map((e) => e.replace(/[\s|]+/g, " ").trim()).join(" | ").slice(0, 300);
+}
+// The closest matches to the words of the request, then the home's main devices.
+function aiDevices(e, t, n) {
+	let r = Tg(t, e, n), i = termsOf(e, !0), a = r.flatMap((e) => {
+		let t = i.reduce((t, n) => {
+			let r = matchTerm(n, e).score;
+			return t + (r >= ft ? r : 0);
+		}, 0);
+		return t > 0 ? [{
+			e,
+			s: t
+		}] : [];
+	}).sort((e, t) => t.s - e.s || gg(e.e).tier - gg(t.e).tier).slice(0, AI_CLOSEST).map((e) => e.e);
+	return [.../* @__PURE__ */ new Set([...a, ...r.filter((e) => AI_DOMAINS.has(e.domain) || Ob.has(e.domain) && AI_CLASSES.has(e.device_class ?? ""))])].slice(0, AI_MOST).map(deviceLine);
+}
 // src/host/runHostChat.ts
 var Xb = "AI planning unavailable, showing search results", Zb = $({
 	calls: a6($({
@@ -24483,8 +24510,11 @@ var $b = (e, t, n, r) => e(t, {
 	body: JSON.stringify(n),
 	signal: r
 });
-async function e8(e, t, n) {
-	let r = await $b(e, "/api/plan", { message: t }, n);
+async function e8(e, t, n, a = {}) {
+	let r = await $b(e, "/api/plan", {
+		message: t,
+		...a
+	}, n);
 	if (!r.ok) throw await Qb(r, "plan");
 	let i = Zb.safeParse(await r.json().catch(() => null));
 	if (!i.success) throw Error("plan reply invalid");
@@ -24496,9 +24526,25 @@ async function* t8(e, t, n = {}) {
 		return n.onResults?.(i, a.length), Mg(a);
 	};
 	try {
-		c = await e8(a, e, n.signal);
+		c = await e8(a, e, n.signal, o ? {
+			devices: aiDevices(e, t.entities(), t.includeHidden),
+			now: new Date().toLocaleString("en-GB", {
+				dateStyle: "full",
+				timeStyle: "short"
+			})
+		} : {});
 	} catch (r) {
 		if (!o || n.signal?.aborted) throw r;
+		n.onNotice?.(Xb), yield d(Bb(t, e, 100));
+		return;
+	}
+	let shown = c.calls.find((e) => e.tool === "show_cards")?.args;
+	if (typeof shown?.answer == "string" && Array.isArray(shown.entity_ids)) {
+		let e = new Map(t.entities().map((e) => [e.entity_id, e])), r = shown.entity_ids.flatMap((t) => e.get(t) ?? []);
+		n.onAnswer?.(shown.answer), n.onResults?.(r, Math.min(r.length, s)), r.length > 0 && (yield Mg(r.slice(0, s)));
+		return;
+	}
+	if (o && c.degraded) {
 		n.onNotice?.(Xb), yield d(Bb(t, e, 100));
 		return;
 	}
@@ -24537,7 +24583,7 @@ var n8 = {
 	prompt: ""
 }, r8 = "";
 function i8(e, t, n, r = {}) {
-	let [i, a] = (0, _.useState)(n8), [o, s] = (0, _.useState)(r8), [c, l] = (0, _.useState)([]), [u, d] = (0, _.useState)(0), f = (0, _.useRef)(null), p = (0, _.useRef)(t);
+	let [i, a] = (0, _.useState)(n8), [answer, setAnswer] = (0, _.useState)(""), [o, s] = (0, _.useState)(r8), [c, l] = (0, _.useState)([]), [u, d] = (0, _.useState)(0), f = (0, _.useRef)(null), p = (0, _.useRef)(t);
 	p.current = t;
 	let { fetchApi: m } = Jh(), h = (0, _.useRef)(m);
 	h.current = m;
@@ -24557,7 +24603,7 @@ function i8(e, t, n, r = {}) {
 			streaming: !0,
 			error: null,
 			prompt: e
-		}), s(r8), l([]), d(0);
+		}), s(r8), setAnswer(""), l([]), d(0);
 		try {
 			let c = "", u = (e, t) => {
 				l(e), d(t);
@@ -24569,6 +24615,7 @@ function i8(e, t, n, r = {}) {
 				...h.current === Gh.fetchApi ? {} : { fetchApi: h.current },
 				signal: i.signal,
 				onNotice: s,
+				onAnswer: setAnswer,
 				onResults: u
 			})) c += o, a((e) => ({
 				...e,
@@ -24592,9 +24639,9 @@ function i8(e, t, n, r = {}) {
 			streaming: !1,
 			error: null,
 			prompt: e
-		}), s(r8), l([]), d(0);
+		}), s(r8), setAnswer(""), l([]), d(0);
 	}, []), S = (0, _.useCallback)(() => {
-		y(), a(n8), s(r8), l([]), d(0);
+		y(), a(n8), s(r8), setAnswer(""), l([]), d(0);
 	}, []), C = (0, _.useCallback)(() => {
 		let e = g.current.limit ?? 24, t = Math.min(c.length, u + e);
 		t <= u || (d(t), a((e) => ({
@@ -24605,6 +24652,7 @@ function i8(e, t, n, r = {}) {
 	return {
 		...i,
 		notice: o,
+		answer,
 		send: b,
 		show: x,
 		clear: S,
@@ -24623,6 +24671,7 @@ function a8(e, t) {
 	} : {
 		...r,
 		notice: "",
+		answer: "",
 		more: () => void 0,
 		hasMore: !1,
 		total: 0,
@@ -34776,6 +34825,27 @@ function mk({ targets: e, onNavigate: t }) {
 		}, e.id))
 	});
 }
+// src/components/Waiting.tsx
+function Waiting({ children: e }) {
+	return /* @__PURE__ */ (0, B.jsxs)(oC, {
+		direction: "row",
+		spacing: 1.5,
+		role: "status",
+		"aria-busy": "true",
+		sx: {
+			alignItems: "center",
+			py: 1
+		},
+		children: [/* @__PURE__ */ (0, B.jsx)($d, {
+			size: 20,
+			"aria-hidden": "true"
+		}), /* @__PURE__ */ (0, B.jsx)(Ou, {
+			variant: "body2",
+			color: "text.secondary",
+			children: e
+		})]
+	});
+}
 // src/components/AskBody.tsx
 var hk = [
 	"which lights are on?",
@@ -34789,8 +34859,8 @@ var hk = [
 	overflow: "hidden",
 	clip: "rect(0 0 0 0)",
 	whiteSpace: "nowrap"
-}, _k = (e) => e.streaming ? "Generating dashboard" : e.error ? "Request failed" : e.output ? "Answer ready" : "";
-function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, recent: a = !1, onForget: o, nav: s = [], onNavigate: c, showHeadings: l = !1, controlFirst: u = !0, columns: d, notice: f = "", hasMore: p = !1, total: m = 0, shown: h = 0, onMore: g }) {
+}, _k = (e) => e.streaming ? "" : e.error ? "Request failed" : e.output ? "Answer ready" : "";
+function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, recent: a = !1, onForget: o, nav: s = [], onNavigate: c, showHeadings: l = !1, controlFirst: u = !0, columns: d, notice: f = "", hasMore: p = !1, total: m = 0, shown: h = 0, onMore: g, answer: b = "", preview: x = null }) {
 	let v = (0, _.useMemo)(() => ({
 		cardResults: !0,
 		showHeadings: l,
@@ -34800,7 +34870,7 @@ function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, rece
 		l,
 		u,
 		d
-	]), y = e !== "" || t || n !== null || s.length > 0;
+	]), y = e !== "" || b !== "" || t || n !== null || s.length > 0;
 	return /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [
 		f ? /* @__PURE__ */ (0, B.jsx)(Ou, {
 			variant: "caption",
@@ -34827,6 +34897,12 @@ function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, rece
 			targets: s,
 			onNavigate: c
 		}),
+		b ? /* @__PURE__ */ (0, B.jsx)(Ou, {
+			variant: "body1",
+			"data-ai-answer": !0,
+			sx: { mb: e ? 1.5 : 0 },
+			children: b
+		}) : null,
 		e ? /* @__PURE__ */ (0, B.jsx)(XO.Provider, {
 			value: v,
 			children: /* @__PURE__ */ (0, B.jsx)(_S, {
@@ -34835,35 +34911,7 @@ function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, rece
 				isStreaming: t
 			})
 		}) : null,
-		!e && t ? /* @__PURE__ */ (0, B.jsxs)(oC, {
-			spacing: 1.5,
-			"aria-busy": "true",
-			"aria-label": "Loading dashboard",
-			children: [
-				/* @__PURE__ */ (0, B.jsx)(aC, {
-					variant: "text",
-					width: "30%",
-					height: 36
-				}),
-				/* @__PURE__ */ (0, B.jsx)(oC, {
-					direction: "row",
-					spacing: 1.5,
-					children: [
-						0,
-						1,
-						2
-					].map((e) => /* @__PURE__ */ (0, B.jsx)(aC, {
-						variant: "rounded",
-						height: 90,
-						sx: { flex: 1 }
-					}, e))
-				}),
-				/* @__PURE__ */ (0, B.jsx)(aC, {
-					variant: "rounded",
-					height: 120
-				})
-			]
-		}) : null,
+		!e && t ? /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [/* @__PURE__ */ (0, B.jsx)(Waiting, { children: "Thinking..." }), x] }) : null,
 		e && m > 0 ? /* @__PURE__ */ (0, B.jsxs)(oC, {
 			direction: "row",
 			spacing: 1,
@@ -37233,19 +37281,7 @@ function ZN({ state: e, host: t, onConfirm: n, onCancel: r, columns: i }) {
 		e.text
 	]);
 	if (e.phase === "idle") return null;
-	if (e.phase === "sending") return /* @__PURE__ */ (0, B.jsxs)(oC, {
-		spacing: 1,
-		"aria-busy": "true",
-		role: "status",
-		children: [/* @__PURE__ */ (0, B.jsx)(Ou, {
-			variant: "body2",
-			color: "text.secondary",
-			children: "Asking Assist..."
-		}), /* @__PURE__ */ (0, B.jsx)(aC, {
-			variant: "rounded",
-			height: 48
-		})]
-	});
+	if (e.phase === "sending") return /* @__PURE__ */ (0, B.jsx)(Waiting, { children: "Asking Assist..." });
 	if (e.phase === "confirm") return /* @__PURE__ */ (0, B.jsxs)(yu, {
 		role: "alertdialog",
 		"aria-label": "Confirm command",
@@ -37761,22 +37797,20 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history:
 			assist: n,
 			mode: r
 		});
-		if (r === "auto" && (a.route === "ask" || a.intent === "command" && !COMMAND_VERB.test(t)) && d(t)) s("search", t, {
-			...a,
-			route: "search",
-			reason: "found in your devices"
-		}, !1);
-		else if (a.route === "status" || r === "auto" && a.intent !== "command" && TIMER_ASK.test(t)) {
-			let e = i(t);
-			e ? s("status", t, a, !1, e) : a.route !== "status" && d(t) ? s("search", t, {
+		let timer = TIMER_ASK.test(t), view = a.route === "search" && !a.intent, answer = r === "auto" && (a.intent !== "command" || !COMMAND_VERB.test(t)) && !view;
+		// One named device, or a timer, needs no AI. Everything else that is not a command does.
+		if (answer) {
+			let e = a.route === "status" || timer ? i(t) : null;
+			e && (timer || e.entityIds.length === 1) ? s("status", t, a, !1, e) : a.intent !== "question" && d(t, !0) ? s("search", t, {
 				...a,
-				route: "search"
-			}, !1) : s("assist", t, {
+				route: "search",
+				reason: "one device matches"
+			}, !1) : s("ask", t, {
 				...a,
-				route: "assist",
-				reason: "no matching device, so asking Assist"
+				route: "ask",
+				reason: "a question about your home"
 			}, !1);
-		} else a.route === "search" && !d(t) ? s("assist", t, {
+		} else view && !d(t) ? s("assist", t, {
 			...a,
 			route: "assist",
 			reason: "nothing matched, so asking Assist"
@@ -37816,7 +37850,7 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history:
 		i
 	]), (0, _.useEffect)(() => {
 		// Ask AI built no card: show Assist's reply. After an escalation Assist has already answered, so reuse that.
-		if (!a || a.route !== "ask" || a.chosen || r !== "auto" || e.streaming || e.prompt !== a.text || !(e.error !== null || f && e.total === 0)) return;
+		if (!a || a.route !== "ask" || a.chosen || r !== "auto" || e.streaming || e.prompt !== a.text || !(e.error !== null || f && !e.answer && (e.total === 0 || e.notice && a.decision.intent === "question"))) return;
 		a.escalated ? (e.clear(), o({
 			...a,
 			route: "assist"
@@ -37851,7 +37885,7 @@ function kP({ answer: e, host: t, columns: n }) {
 		"aria-live": "polite",
 		"data-status-answer": !0,
 		sx: { mb: r && i.length > 0 ? 1.5 : 0 },
-		children: e.sentences.map((e) => /* @__PURE__ */ (0, B.jsx)(Ou, {
+		children: e.waiting ? /* @__PURE__ */ (0, B.jsx)(Waiting, { children: e.sentences[0] }) : e.sentences.map((e) => /* @__PURE__ */ (0, B.jsx)(Ou, {
 			variant: "body1",
 			children: e
 		}, e))
@@ -38081,6 +38115,7 @@ function historyAnswer(e, t) {
 	return {
 		pending: {
 			sentences: ["Checking the history..."],
+			waiting: !0,
 			entityIds: u
 		},
 		load: async () => {
@@ -38255,12 +38290,16 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	let x = Hh(), S = Ok(), C = S !== null && !S.expanded, w = u === "dropdown", T = t === "ask", E = v !== void 0, [D, O] = (0, _.useState)(c), [sent, setSent] = (0, _.useState)(""), [k, A] = (0, _.useState)(""), [j, M] = (0, _.useState)(c), [N, P] = (0, _.useState)(0), [F, ee] = (0, _.useState)(!1), I = a8(void 0, {
 		askRender: m,
 		limit: s
-	}), [L, te] = (0, _.useState)([]), [ne, re] = (0, _.useState)([]), ie = CN("search", g), ae = CN("ask", g), oe = JN(x, v), gt = (0, _.useCallback)((e) => zb(x.entities(), x.areas(), e, {
-		domains: i,
-		excludeDomains: a,
-		excludeEntities: o,
-		includeHidden: x.includeHidden
-	}).total > 0, [
+	}), [L, te] = (0, _.useState)([]), [ne, re] = (0, _.useState)([]), ie = CN("search", g), ae = CN("ask", g), oe = JN(x, v), gt = (0, _.useCallback)((e, t = !1) => {
+		let n = zb(x.entities(), x.areas(), e, {
+			domains: i,
+			excludeDomains: a,
+			excludeEntities: o,
+			single: t,
+			includeHidden: x.includeHidden
+		});
+		return t ? n.hits.length === 1 : n.total > 0;
+	}, [
 		x,
 		i,
 		a,
@@ -38281,7 +38320,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		onExpire: () => {
 			ee(!1), S?.fold(!1);
 		}
-	}), { pushed: ue } = le, de = (0, _.useSyncExternalStore)(e.subscribe, e.snapshot, e.snapshot), fe = (0, _.useRef)(null), R = (0, _.useRef)(null), z = (0, _.useRef)(null), pe = (0, _.useRef)(!1), me = (0, _.useId)(), he = Au(fe), ge = T ? k : D, _e = ue !== null || ce !== null || I.output !== "" || I.streaming || I.error !== null || ne.length > 0, ve = ge.trim() !== "", live = T && ve && ge.trim() !== sent, asking = T && !live;
+	}), { pushed: ue } = le, de = (0, _.useSyncExternalStore)(e.subscribe, e.snapshot, e.snapshot), fe = (0, _.useRef)(null), R = (0, _.useRef)(null), z = (0, _.useRef)(null), pe = (0, _.useRef)(!1), me = (0, _.useId)(), he = Au(fe), ge = T ? k : D, _e = ue !== null || ce !== null || I.output !== "" || I.answer !== "" || I.streaming || I.error !== null || ne.length > 0, ve = ge.trim() !== "", live = T && ve && ge.trim() !== sent, asking = T && !live;
 	(0, _.useEffect)(() => {
 		if (ge === j) return;
 		let e = setTimeout(() => {
@@ -38382,7 +38421,35 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		onMore: () => P((e) => e + s),
 		listbox: w,
 		columns: h
-	}), ze = /* @__PURE__ */ (0, B.jsx)(vk, {
+	}), wait = (0, _.useMemo)(() => I.streaming && I.prompt ? zb(x.entities(), x.areas(), I.prompt, {
+		domains: i,
+		excludeDomains: a,
+		excludeEntities: o,
+		limit: Math.min(s, 4),
+		single: !0,
+		controlFirst: p,
+		includeHidden: x.includeHidden
+	}) : null, [
+		x,
+		I.streaming,
+		I.prompt,
+		i,
+		a,
+		o,
+		s,
+		p
+	]), ze = /* @__PURE__ */ (0, B.jsx)(vk, {
+		answer: I.answer,
+		preview: wait && wait.hits.length > 0 ? /* @__PURE__ */ (0, B.jsx)(dN, {
+			result: {
+				...wait,
+				hasMore: !1
+			},
+			searching: !0,
+			suggestions: [],
+			onApply: () => void 0,
+			columns: h
+		}) : null,
 		output: I.output,
 		streaming: I.streaming,
 		error: I.error,

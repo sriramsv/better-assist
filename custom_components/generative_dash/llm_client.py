@@ -42,7 +42,7 @@ class Endpoint:
 class Llm(Protocol):
     """What plan/render need: a non-stream and a stream call."""
 
-    async def complete(self, messages: list[Message], timeout: float) -> str: ...
+    async def complete(self, messages: list[Message], timeout: float, tool: Mapping[str, Any] | None = None) -> str: ...
 
     def stream(self, messages: list[Message], timeout: float) -> AsyncIterator[str]: ...
 
@@ -75,8 +75,14 @@ class HttpLlm:
             return LlmError("llm timed out")
         return LlmError(text)
 
-    async def _post(self, messages: list[Message], stream: bool, timeout: float) -> aiohttp.ClientResponse:
-        base = {"model": self._ep.model, "stream": stream, "messages": messages}
+    async def _post(
+        self, messages: list[Message], stream: bool, timeout: float, tool: Mapping[str, Any] | None = None
+    ) -> aiohttp.ClientResponse:
+        base: dict[str, Any] = {"model": self._ep.model, "stream": stream, "messages": messages}
+        if tool:
+            base["tools"] = [tool]
+            if f"{self._ep.key}|tool_choice" not in self._rejected:
+                base["tool_choice"] = "required"
         extra = self._ep.extra_body
         if extra and self._ep.key not in self._rejected:
             try:
@@ -86,7 +92,14 @@ class HttpLlm:
                     raise
                 self._rejected.add(self._ep.key)
                 _LOGGER.info("provider rejected extra request options (HTTP %s); retrying without them", e.status)
-        return await self._send(base, timeout)
+        try:
+            return await self._send(base, timeout)
+        except LlmError as e:
+            if e.status not in (400, 422) or "tool_choice" not in base:
+                raise
+            self._rejected.add(f"{self._ep.key}|tool_choice")
+            _LOGGER.info("provider rejected a required tool call (HTTP %s); retrying with an optional one", e.status)
+        return await self._send({k: v for k, v in base.items() if k != "tool_choice"}, timeout)
 
     async def _send(self, body: dict[str, Any], timeout: float) -> aiohttp.ClientResponse:
         try:
@@ -115,14 +128,20 @@ class HttpLlm:
             raise LlmError(f"llm responded {res.status}" + (f": {reason}" if reason else ""), res.status)
         return res
 
-    async def complete(self, messages: list[Message], timeout: float) -> str:
-        res = await self._post(messages, False, timeout)
+    async def complete(self, messages: list[Message], timeout: float, tool: Mapping[str, Any] | None = None) -> str:
+        """The reply text, or with a tool the arguments (JSON) of the first call to it."""
+        res = await self._post(messages, False, timeout, tool)
         try:
             data: Any = await res.json(content_type=None)
-            content = data["choices"][0]["message"]["content"]
+            reply = data["choices"][0]["message"]
+            for call in (reply.get("tool_calls") or []) if tool else []:
+                if call["function"]["name"] == tool["function"]["name"]:
+                    args = call["function"]["arguments"]
+                    return args if isinstance(args, str) else json.dumps(args)
+            content = reply.get("content")
         except (aiohttp.ClientError, asyncio.TimeoutError) as e:
             raise self._err(e) from None
-        except (KeyError, IndexError, TypeError, ValueError):
+        except (KeyError, IndexError, TypeError, ValueError, AttributeError):
             raise LlmError("llm returned an unexpected reply") from None
         finally:
             res.release()

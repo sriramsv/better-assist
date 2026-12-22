@@ -12,16 +12,18 @@ const entity = (entity_id, state, friendly_name, more = {}) => ({ entity_id, sta
 const HOME = [entity("light.desk", "on", "Desk lamp"), entity("lock.front_door", "locked", "Front door")];
 const speech = (type, text) => ({ response: { response_type: type, speech: { plain: { speech: text } }, data: {} }, conversation_id: "c1" });
 
+const showCards = (answer, entity_ids) => ({ tool: "show_cards", args: { answer, entity_ids } });
+
 async function until(check, what, ms = 4000) {
 	for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 20))) if (check()) return;
 	assert.fail(`timed out waiting for ${what}`);
 }
 
-async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false } = {}) {
+async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, degraded = false, thinking } = {}) {
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
-	const log = { assist: [], plan: [], history: [] };
+	const log = { assist: [], plan: [], sent: [], history: [] };
 	window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 	window.ResizeObserver = class {
 		constructor(callback) { this.callback = callback; }
@@ -42,7 +44,12 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : []), callService: async () => ({}),
 		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [] },
 		callApi: async (_m, _p, body) => (log.assist.push(body.text), reply),
-		fetchWithAuth: async (_u, init) => (log.plan.push(JSON.parse(init.body).message), new Response(JSON.stringify({ calls, degraded: false }))),
+		fetchWithAuth: async (_u, init) => {
+			const body = JSON.parse(init.body);
+			log.sent.push(body), log.plan.push(body.message);
+			await thinking;
+			return new Response(JSON.stringify({ calls, degraded }));
+		},
 	};
 	window.document.body.append(card);
 	const root = () => card.shadowRoot;
@@ -58,6 +65,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		},
 		route: () => root().querySelector("[data-route]")?.getAttribute("data-route"),
 		click: (selector) => root().querySelector(selector).click(),
+		has: (selector) => root().querySelector(`#app ${selector}`) !== null,
 		columns: () => root().querySelector("[data-columns]")?.getAttribute("data-columns"),
 		clickText: (label) => [...root().querySelectorAll("button")].find((b) => b.textContent === label).click(),
 		type(value) {
@@ -248,7 +256,7 @@ test("history: a late answer does not replace a newer request", async (t) => {
 	const card = await open(t, { states: MANY, history: () => new Promise((r) => (finish = r)) });
 	card.submit("when did the garage door last open");
 	await until(() => finish, "the history call");
-	card.submit("twin");
+	card.submit("desk lamp strip");
 	await until(() => card.route() === "search", "the search");
 	finish({ "cover.garage": [{ s: "closed", lu: ago(5) }, { s: "open", lu: ago(1) }] });
 	await new Promise((r) => setTimeout(r, 200));
@@ -298,16 +306,16 @@ for (const results of ["dropdown", "inline"]) {
 }
 
 test("Ask: Enter replaces the live matches with the answer, and editing brings them back", async (t) => {
-	const card = await open(t, { states: MANY });
+	const card = await open(t, { states: MANY, calls: [showCards("Six lights are on.", [])] });
 	card.submit("which lights are on");
-	await until(() => card.text().includes("It is a fine day"), "the Assist answer");
+	await until(() => card.text().includes("Six lights are on."), "the AI answer");
 	assert.doesNotMatch(card.text(), /\d+ results?/);
 	card.type("twin");
 	await until(() => card.text().includes("2 results"), "live results");
-	assert.ok(!card.text().includes("It is a fine day"));
+	assert.ok(!card.text().includes("Six lights are on."));
 	card.type("which lights are on");
-	await until(() => card.text().includes("It is a fine day"), "the same answer");
-	assert.equal(card.log.assist.length, 1);
+	await until(() => card.text().includes("Six lights are on."), "the same answer");
+	assert.equal(card.log.plan.length, 1);
 });
 
 for (const [what, submit, native, single] of [
@@ -361,7 +369,7 @@ test("the timer is found, not the lights, while typing and with 'show me'", asyn
 	assert.match(card.cards(), /Kitchen Light Timeout/);
 	assert.doesNotMatch(card.cards(), /Kitchen lamp|Kitchen light strip/);
 	card.submit("show me the kitchen light timer");
-	await until(() => card.route() === "search", "the search route");
+	await until(() => card.route() === "status", "the timer answer");
 	assert.equal(card.log.plan.length, 0);
 });
 
@@ -406,4 +414,41 @@ test("a command that spells out a device's name still goes to Assist", async (t)
 	const card = await open(t, { states: [...HOUSE, entity("script.dim", "off", "Turn Off Sofa Lamp")] });
 	card.submit("turn off sofa lamp");
 	await until(() => card.log.assist.length === 1, "the Assist call");
+});
+
+test("a question sends the devices to the AI once and shows its answer with the cards it picked", async (t) => {
+	let answer;
+	const calls = [showCards("Two lights are on in the bedroom.", ["light.bedroom_lamp", "light.gone", "light.bedroom_shelf"])];
+	const card = await open(t, { config: { results: "inline" }, states: MANY, calls, thinking: new Promise((r) => (answer = r)) });
+	card.submit("which bedroom lights are on");
+	await until(() => card.text().includes("Thinking..."), "the spinner");
+	assert.ok(card.has(".MuiCircularProgress-root"));
+	answer();
+	await until(() => card.text().includes("Two lights are on in the bedroom."), "the answer");
+	assert.ok(!card.has(".MuiCircularProgress-root"));
+	assert.match(card.cards(), /Bedroom lamp[^]*Bedroom shelf/);
+	assert.doesNotMatch(card.cards(), /Desk lamp|Attic/);
+	assert.deepEqual([card.log.plan.length, card.log.assist.length], [1, 0]);
+	const [{ devices, now }] = card.log.sent;
+	assert.ok(devices.includes("light.bedroom_lamp | Bedroom lamp | Bedroom | light | on"), devices.join("\n"));
+	assert.ok(now.length > 10);
+});
+
+test("an AI answer without cards is shown, not replaced by Assist", async (t) => {
+	const card = await open(t, { calls: [showCards("I can't find a pool pump in your home.", [])] });
+	card.submit("where is the pool pump");
+	await until(() => card.text().includes("I can't find a pool pump"), "the answer");
+	await new Promise((r) => setTimeout(r, 200));
+	assert.deepEqual(card.log.assist, []);
+});
+
+test("when the AI is not available a question goes to Assist and a search shows its matches", async (t) => {
+	const card = await open(t, { config: { results: "inline" }, states: MANY, degraded: true });
+	card.submit("which lights are on");
+	await until(() => card.text().includes("It is a fine day"), "the Assist answer");
+	assert.deepEqual([card.log.plan.length, card.log.assist.length], [1, 1]);
+	card.submit("bedroom lights");
+	await until(() => card.text().includes("showing search results"), "the search results");
+	assert.match(card.cards(), /Bedroom shelf/);
+	assert.deepEqual([card.log.plan.length, card.log.assist.length], [2, 1]);
 });

@@ -53,7 +53,7 @@ Ollama), or a URL and key you set in this integration's options.
 
 ## Privacy
 
-Search stays in your browser, except that with `assist_agent` set, pressing Enter on a search with no results sends it to Assist. Ask AI sends your request and matching entity summaries to the configured provider; with a
+Search stays in your browser, except that with `assist_agent` set, pressing Enter on a search with no results sends it to Assist. Ask AI sends your request and a list of up to 400 devices (names, rooms and current states, including who is home) to the configured provider; with a
 local model for both stages nothing leaves your network. API keys are kept in Home Assistant and never sent to the browser.
 
 ## Troubleshooting

@@ -40,14 +40,14 @@ have a typo. The query is read as written, then without filler words, then witho
 
 ## Ask AI
 
-Switch the toggle to **Ask AI**, type a request and press Enter (or the send icon). The answer opens in the **same dropdown as Search**: a popover under the bar (inside the shadow root, fixed position, bar width, max 70vh with its own scroll, Escape or an outside click closes it, `aria-live` status for loading and errors). It shows suggestion chips on focus when the input is empty, a skeleton while loading, then the streamed dashboard; errors show inline in the popover. Closing keeps the last answer: focus the input to reopen it; a new request replaces it. The clear (x) button inside the input empties the input and the answer. Native cards in the answer stay interactive; only a more-info dialog closes the popover. `results: inline` renders results under the bar inside the card body instead, for both modes. The card calls, with
+Switch the toggle to **Ask AI**, type a request and press Enter (or the send icon). The answer opens in the **same dropdown as Search**: a popover under the bar (inside the shadow root, fixed position, bar width, max 70vh with its own scroll, Escape or an outside click closes it, `aria-live` status for loading and errors). It shows suggestion chips on focus when the input is empty, a spinner while it waits, then the answer and its cards; errors show inline in the popover. Closing keeps the last answer: focus the input to reopen it; a new request replaces it. The clear (x) button inside the input empties the input and the answer. Native cards in the answer stay interactive; only a more-info dialog closes the popover. `results: inline` renders results under the bar inside the card body instead, for both modes. The card calls, with
 `hass.fetchWithAuth(hass.hassUrl(path))`:
-- `POST /api/generative_dash/plan` `{"message"}` -> `{"calls":[...],"degraded":false}` (tools: `search_entities`, `get_entity`, `list_areas`). `degraded: true` means the model plan was empty, unusable or failed and keyword hints stood in (hints are only a fallback: when the model returned valid calls they win and no hint searches are appended). The plan never errors to the browser for LLM failures or timeouts.
+- `POST /api/generative_dash/plan` `{"message","devices":[...],"now"}` -> `{"calls":[{"tool":"show_cards","args":{"answer","entity_ids"}}],"degraded":false}`. Without `devices` (used by `ask_render: model`) it returns searches instead (tools: `search_entities`, `get_entity`, `list_areas`). `degraded: true` means the model failed or gave no usable call. The endpoint never errors to the browser for LLM failures or timeouts.
 - `POST /api/generative_dash/render` `{"message","results":[...]}` -> streamed openui-lang text
 
-**Ask AI is one model call by default** (`ask_render: direct`): the planner picks the searches, the card runs them locally and shows the matching entities as cards in the browser (controls first, capped at `limit`, default 24), so `/render` is not called. `ask_render: model` keeps the old plan + render calls, where the render model also writes the answer.
+**Ask AI is one model call by default** (`ask_render: direct`). The card sends your request with a list of devices, one line each: `entity_id | name | room | kind | state`. That is the 60 closest matches to your words plus the home's main devices (lights, doors, climate, media, people, timers, scripts, presence, temperature...), at most 400 and never hidden ones. The model must reply with a `show_cards` tool call: the answer in one or two sentences and the entity ids to show, best first, at most 12. Entity ids that were not in the list are dropped. The card shows the sentence and builds a real card for each id. The prompt is `ANSWER_SYSTEM` in `answer.py`. A provider that refuses a required tool call is asked again with an optional one, and that is remembered until restart. `ask_render: model` keeps the older plan + render calls.
 
-**Direct render rule.** The card uses the entities of the FIRST `search_entities` call that returned any entity, plus every `get_entity` result; later broad searches are ignored. If that leaves nothing (empty or degraded plan), the card runs the same offline search as Search mode over your entities with your message, and shows "Nothing matched" only if that is empty too. If the plan request itself fails (network, HTTP error, timeout) in direct mode, the card also falls back to the offline search and shows a small caption at the top of the popover: "AI planning unavailable, showing search results". `ask_render: model` is unchanged.
+**While it waits** the card shows a spinner and, under it, the matches it already found. If the AI is not reachable or gives no usable call, those matches stay, with the caption "AI planning unavailable, showing search results".
 
 **plan_thinking.** Options setting `off` (default) | `on`. With `off`, plan calls to LOCAL endpoints (discovered source marked local, provider oMLX, or a private/LAN URL) send `chat_template_kwargs: {"enable_thinking": false}`, which turns a 2-15 s reasoning plan into about 0.5 s. If the provider answers HTTP 400/422 to that extra field, the call is retried once without it and the integration remembers (in memory, per endpoint) not to send it again until restart. Cloud endpoints and render calls never get it. `on` leaves the model default. The plan timeout is 45 s for local endpoints and 90 s for cloud.
 
@@ -311,15 +311,14 @@ ask_route: auto                             # auto (default) | assist | ask
 | --- | --- |
 | `go to living room` | navigation buttons (checked first, against your real dashboards and views) |
 | a command: `turn off the lamp`, `unlock the front door` | **Assist** |
-| a question: `which lights are on`, `who is home`, `how many doors are unlocked` | **Assist** |
-| the state of one device: `front door status`, `is the front door locked`, `is the garage open` | **the card itself**, from your entities: a sentence per device plus its card, no Assist or model call. When no device matches it asks Assist instead. |
+| a question: `which lights are on`, `how warm is the bedroom`, `how many doors are unlocked` | **Ask AI**; **Assist** when the AI is not available |
+| the state of one device: `front door status`, `is the front door locked`, `is the garage open` | **the card itself**, from your entities: a sentence plus its card, no Assist or model call. When it is not clear which device, **Ask AI**. |
 | the past: `when did the garage last open`, `how long has the back door been unlocked` | **the card itself**, from Home Assistant's history (see below) |
 | a timer: `running timers`, `how long is left on the kitchen timer` | **the card itself**, with the time left |
-| `show me the controls for the fan`, `dashboard for the garage` | the offline **search**; **Ask AI** when it finds nothing |
-| a keyword or a bare name: `lamp`, `low battery`, `kitchen night scene` | the offline **search** |
+| one named device: `desk lamp`, `kitchen night scene`, `show me the controls for the fan` | the offline **search**: its card at full width |
+| anything else: `kitchen lights`, `low battery`, `couch lamp` | **Ask AI**, with the offline matches shown while it waits |
 | `calendar today`, `temperature graph last 24h` | the offline search (it has the calendar and graph cards) |
-| anything the classifier is not sure about (below 80% confidence) | the offline **search** |
-| anything that ends up with no matching card | **Assist**, and its reply is shown (see below) |
+| anything that ends up with no answer and no card | **Assist**, and its reply is shown (see below) |
 
 Under the answer a small line says who answered ("Answered by Assist", "From your devices") with a one-tap **Try Ask AI instead** (or **Try Assist
 instead**). That re-sends the same text and keeps the correction on this browser (`localStorage`
@@ -341,8 +340,8 @@ there is no override.
 - **While you type**, Ask shows the same live matches as Search, found in the browser. Enter sends the request.
 - **Calls per request**: typing makes none. Pressing Enter makes at most one Ask AI call (two with `ask_render: model`) and one Assist
   call, and many requests need neither. An unusable model reply is not retried; the offline search stands in.
-- **Nothing found anywhere**: a search with no match goes to Assist, then once to Ask AI, and if that builds no card Assist's reply is shown.
-- **No matching card** (in `auto`): when the search finds nothing, or Ask AI finds nothing or fails, the request goes to Assist and its
+- **Turn the AI off for a card** with `ask_route: assist`, or use Search mode, which never calls it.
+- **No answer** (in `auto`): when Ask AI gives neither an answer nor a card, the request goes to Assist and its
   reply is shown, even when that reply is that it did not understand. Assist is asked once per request, and never after you chose
   **Try Ask AI instead** yourself. In Search mode the same happens when you press Enter on a search with no results (typing alone never
   sends anything); the card then switches to Ask.
@@ -353,7 +352,7 @@ there is no override.
   the front door") asks too, and so does a whole-home command ("lock up the house" lists your locks); questions never ask.
 - Assist answers share Ask's recent-queries list.
 
-The router is a small text classifier that runs in the browser: no network and no model call. It is at least 80% sure about most requests; anything below that goes to the offline search, and to Assist only when that finds nothing. Its training phrases are in English and were written for one home, so expect misses.
+The router is a small text classifier that runs in the browser: no network and no model call. It is at least 80% sure about most requests; anything below that is treated as a question for Ask AI, unless it names one device. Its training phrases are in English and were written for one home, so expect misses.
 
 ## Show things from automations
 
