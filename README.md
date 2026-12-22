@@ -15,11 +15,20 @@ The card and integration were renamed to **Generative Dash**. The HA integration
 old `custom_components/homelab_genui/` folder, then hard refresh the browser. There is no alias for the old names.
 
 ## Install
-1. Copy `custom_components/generative_dash/` into `<config>/custom_components/` (or add this repo to HACS as a custom repository).
-2. Restart Home Assistant.
-3. Settings > Devices & services > Add integration > **Generative Dash**.
-4. Leave plan/render provider on **Auto** (default): Ask AI uses the AI integrations already configured in Home Assistant, no keys to type. Or pick one specific model from the dropdown, or a manual provider with its own URL and key. Search works without any of this.
+With HACS:
+1. HACS > the three-dot menu > **Custom repositories**: add `https://github.com/sriramsv/generative-dash`, type **Integration**.
+2. Find **Generative Dash** in HACS and select **Download**.
+3. Restart Home Assistant.
+4. Settings > Devices & services > Add integration > **Generative Dash**.
+5. Leave plan/render provider on **Auto** (default): Ask AI uses the AI integrations already configured in Home Assistant, no keys to type. Or pick one specific model from the dropdown, or a manual provider with its own URL and key. Search works without any of this.
 
+Without HACS, copy `custom_components/generative_dash/` into `<config>/custom_components/` and continue from step 3.
+No Lovelace resource needs to be added: the integration loads the card itself.
+
+## Source code
+The card's source (`src/card/` and the rest of `src/`) and the tests are **not in this repository**, only the built bundle,
+`custom_components/generative_dash/frontend/generative-dash-card.js`. The `npm` scripts, test results and source paths
+mentioned below refer to files that are not published here, so the card cannot be rebuilt from this repository.
 
 ## Provider: Auto by default (0.4.0)
 **What is discovered.** Loaded, enabled config entries of core AI integrations and their `conversation` subentries:
@@ -503,7 +512,7 @@ API keys are stored in the HA config entry and scrubbed from errors and logs.
 
 ## Troubleshooting
 - Card looks old after an update (no chip, old layout): the browser cached the bundle (its URL stays `?v=<version>`). Hard refresh (Cmd/Ctrl+Shift+R) on each device, or bump the integration version and restart HA.
-- Card not found: bundle missing; check the log for the warning, then run `npm run build:card`.
+- Card not found: bundle missing; check the log for the warning, then download the integration again.
 - 503 `not configured`: integration not set up or failed to load (Ask AI only).
 - Render shows "Render failed": see the cause on the dashboard and the HA log (`custom_components.generative_dash`).
 - 429: more than 10 requests in 10 seconds.

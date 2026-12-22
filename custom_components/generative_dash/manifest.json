@@ -5,10 +5,10 @@
   "after_dependencies": ["llama_cpp", "open_router", "openai_conversation", "ollama"],
   "config_flow": true,
   "dependencies": ["http", "frontend"],
-  "documentation": "https://github.com/OWNER/homelab-genui",
+  "documentation": "https://github.com/sriramsv/generative-dash",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/OWNER/homelab-genui/issues",
+  "issue_tracker": "https://github.com/sriramsv/generative-dash/issues",
   "requirements": [],
   "version": "0.6.4"
 }
