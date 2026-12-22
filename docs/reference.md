@@ -42,8 +42,8 @@ have a typo. The query is read as written, then without filler words, then witho
 
 Switch the toggle to **Ask AI**, type a request and press Enter (or the send icon). The answer opens in the **same dropdown as Search**: a popover under the bar (inside the shadow root, fixed position, bar width, max 70vh with its own scroll, Escape or an outside click closes it, `aria-live` status for loading and errors). It shows suggestion chips on focus when the input is empty, a spinner while it waits, then the answer and its cards; errors show inline in the popover. Closing keeps the last answer: focus the input to reopen it; a new request replaces it. The clear (x) button inside the input empties the input and the answer. Native cards in the answer stay interactive; only a more-info dialog closes the popover. `results: inline` renders results under the bar inside the card body instead, for both modes. The card calls, with
 `hass.fetchWithAuth(hass.hassUrl(path))`:
-- `POST /api/generative_dash/plan` `{"message","devices":[...],"now"}` -> `{"calls":[{"tool":"show_cards","args":{"answer","entity_ids"}}],"degraded":false}`. Without `devices` (used by `ask_render: model`) it returns searches instead (tools: `search_entities`, `get_entity`, `list_areas`). `degraded: true` means the model failed or gave no usable call. The endpoint never errors to the browser for LLM failures or timeouts.
-- `POST /api/generative_dash/render` `{"message","results":[...]}` -> streamed openui-lang text
+- `POST /api/better_assist/plan` `{"message","devices":[...],"now"}` -> `{"calls":[{"tool":"show_cards","args":{"answer","entity_ids"}}],"degraded":false}`. Without `devices` (used by `ask_render: model`) it returns searches instead (tools: `search_entities`, `get_entity`, `list_areas`). `degraded: true` means the model failed or gave no usable call. The endpoint never errors to the browser for LLM failures or timeouts.
+- `POST /api/better_assist/render` `{"message","results":[...]}` -> streamed openui-lang text
 
 **Ask AI is one model call by default** (`ask_render: direct`). The card sends your request with a list of devices, one line each: `entity_id | name | room | kind | state`. That is the 60 closest matches to your words plus the home's main devices (lights, doors, climate, media, people, timers, scripts, presence, temperature...), at most 400 and never hidden ones. The model must reply with a `show_cards` tool call: the answer in one or two sentences and the entity ids to show, best first, at most 12. Entity ids that were not in the list are dropped. The card shows the sentence and builds a real card for each id. The prompt is `ANSWER_SYSTEM` in `answer.py`. A provider that refuses a required tool call is asked again with an optional one, and that is remembered until restart. `ask_render: model` keeps the older plan + render calls.
 
@@ -58,7 +58,7 @@ Switch the toggle to **Ask AI**, type a request and press Enter (or the send ico
 **Ask AI needs a provider key** (OpenRouter, or an oMLX / OpenAI-compatible endpoint) configured in the integration; if the call
 fails the card shows "Could not reach Home Assistant" or the error inline. Both endpoints require HA authentication. Limits:
 256 KB body (413), JSON only (415), 10 requests per 10 s per user (429), unknown tools 400. Errors are JSON `{"error": "..."}`.
-The last mode is remembered per card in `sessionStorage` (keys prefixed `generative-dash:`).
+The last mode is remembered per card in `sessionStorage` (keys prefixed `better-assist:`).
 
 ## AI provider
 
@@ -84,13 +84,13 @@ in this integration's options." A 401/403 from a provider reads "provider reject
 integration options or let Home Assistant discover one".
 
 **Privacy.** The discovered endpoint and key are used server-side only and are never sent to the browser. `GET
-/api/generative_dash/providers` (authenticated) returns only source, title, model and local/usable flags for the effective plan
+/api/better_assist/providers` (authenticated) returns only source, title, model and local/usable flags for the effective plan
 and render choice and the discovered list, so the card can show "Using: llama.cpp / Qwen3.6-35B (local)".
 
 ## Card options
 
 ```yaml
-type: custom:generative-dash-card
+type: custom:better-assist-card
 title: Search            # optional, max 60 chars
 mode: search             # optional: search (default) | ask
 domains: [light, switch] # optional, up to 12; restricts what search can return
@@ -118,7 +118,7 @@ with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
 
 | Option | Type | Default | Range / values | What it does |
 | --- | --- | --- | --- | --- |
-| `type` | string | - | `custom:generative-dash-card` | Required by HA. |
+| `type` | string | - | `custom:better-assist-card` | Required by HA. |
 | `mode` | string | `search` | `search`, `ask` | Interface the card opens in. The Search / Ask AI toggle switches it at any time. |
 | `results` | string | `dropdown` | `dropdown`, `inline` | Results float under the bar, or render inside the card. Both modes. |
 | `limit` | integer | 24 (50 with `preset`) | 1-100 | Results shown before "Show more". |
@@ -128,7 +128,7 @@ with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
 | `query` | string | none | max 80 chars | Search that runs on load. |
 | `suggestions` | list | lights on, unavailable, low battery, doors open, temperature | up to 6, max 80 chars each | Chips shown before you type, until you have recent queries (see `recent_queries`). |
 | `assist_agent` | string | none | `default`, or a `conversation.*` agent id | Lets **Ask** hand commands and questions to this conversation agent. `default` uses Home Assistant's preferred agent. See "Ask: Assist, Ask AI and search in one box". |
-| `show_events` | boolean | `true` for a chip, else `false` | | Show what automations send as `generative_dash_show` events. See "Show things from automations". |
+| `show_events` | boolean | `true` for a chip, else `false` | | Show what automations send as `better_assist_show` events. See "Show things from automations". |
 | `ask_route` | string | `auto` | `auto`, `assist`, `ask` | Where Ask sends a request when `assist_agent` is set: classify each one (`auto`), or always Assist, or always Ask AI. |
 | `recent_queries` | integer | 6 | 0-12 | Remember this many recent queries (Search and Ask AI keep separate lists, in this browser) and show them as chips instead of the canned `suggestions`. Each chip has an x to forget it. A search counts once its results stay on screen for 1.5 s; an Ask counts when sent. `0` turns it off and always shows `suggestions`. |
 | `title` | string | none | max 60 chars | Heading above the bar. |
@@ -227,7 +227,7 @@ The card can be just a small chip that unfolds the search / Ask AI bar, optional
 screen. This replaces wrapping the card in `mod-card` + an expander + a chips card.
 
 ```yaml
-type: custom:generative-dash-card
+type: custom:better-assist-card
 mode: ask
 results: dropdown
 limit: 4
@@ -322,7 +322,7 @@ ask_route: auto                             # auto (default) | assist | ask
 
 Under the answer a small line says who answered ("Answered by Assist", "From your devices") with a one-tap **Try Ask AI instead** (or **Try Assist
 instead**). That re-sends the same text and keeps the correction on this browser (`localStorage`
-`generative-dash:route-feedback`, the last 100) as raw material for improving the corpus. With `ask_route` pinned the line stays but
+`better-assist:route-feedback`, the last 100) as raw material for improving the corpus. With `ask_route` pinned the line stays but
 there is no override.
 
 - **Assist's reply** shows as text. Follow-ups reuse the conversation; the clear button starts a new one. Cards under it: for a command,
@@ -356,7 +356,7 @@ The router is a small text classifier that runs in the browser: no network and n
 
 ## Show things from automations
 
-An automation (or a script, or Developer Tools) can put something on the card by firing the `generative_dash_show` event. The card
+An automation (or a script, or Developer Tools) can put something on the card by firing the `better_assist_show` event. The card
 unfolds its chip, shows it, and folds it again after `close_after` seconds. It needs no restart and no service: the card listens on
 the connection the dashboard already has. A chip listens by default; a plain card needs `show_events: true`.
 
@@ -368,7 +368,7 @@ automation:
         entity_id: binary_sensor.doorbell
         to: "on"
     actions:
-      - event: generative_dash_show
+      - event: better_assist_show
         event_data:
           title: Front door
           message: Someone is at the front door
@@ -391,16 +391,16 @@ At least one of `message`, `entities`, `status`, `query` or `navigate` is needed
 
 ```yaml
       # Garage left open: show the cover, so it can be closed from the card
-      - event: generative_dash_show
+      - event: better_assist_show
         event_data:
           message: "The garage has been open for 10 minutes"
           entities: [cover.garage_door]
           close_after: 0
       # A person's own reminder
-      - event: generative_dash_show
+      - event: better_assist_show
         event_data: { message: "Laundry is done", user: alex, close_after: 20 }
       # Let the card say the state itself
-      - event: generative_dash_show
+      - event: better_assist_show
         event_data: { title: Night check, status: "front door status" }
 ```
 
@@ -408,7 +408,7 @@ Good to know: it only appears on dashboards that are open and visible (a sleepin
 include the card (the Ask chip is on every view). Text is shown as plain text, never as HTML; paths must be internal; and the card only
 **shows** things: nothing is changed unless someone taps a card. A newer event replaces an older one, and a message arriving while you are
 using the bar replaces what was on screen (typing, the clear button, Escape or the x dismiss it). To try it, open Developer Tools,
-Events, fire `generative_dash_show` with `{"message": "Hello", "entities": ["light.some_light"]}`.
+Events, fire `better_assist_show` with `{"message": "Hello", "entities": ["light.some_light"]}`.
 
 ## One clear match
 
@@ -444,7 +444,7 @@ With no height the card is just the search bar (about 96 px) in dropdown mode an
 (no search box). `preset: ask` is the legacy spelling of `mode: ask` and still works.
 
 ```yaml
-type: custom:generative-dash-card
+type: custom:better-assist-card
 preset: light
 area: living room       # optional, fuzzy match against area names
 group_by_area: true     # default true for light, false otherwise

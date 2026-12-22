@@ -6,7 +6,7 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { JSDOM } = require("jsdom");
 
-const BUNDLE = readFileSync(join(__dirname, "../custom_components/generative_dash/frontend/generative-dash-card.js"), "utf8");
+const BUNDLE = readFileSync(join(__dirname, "../custom_components/better_assist/frontend/better-assist-card.js"), "utf8");
 const UNKNOWN = "Sorry, I could not understand that";
 const entity = (entity_id, state, friendly_name, more = {}) => ({ entity_id, state, attributes: { friendly_name, ...more }, last_changed: "", last_updated: "", context: {} });
 const HOME = [entity("light.desk", "on", "Desk lamp"), entity("lock.front_door", "locked", "Front door")];
@@ -34,8 +34,8 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 	if (native) window.loadCardHelpers = async () => ({ createCardElement: () => window.document.createElement("div") });
 	Object.assign(window, { fetch: async () => assert.fail("unexpected fetch"), TextDecoder, TextEncoder, Response, structuredClone });
 	window.eval(BUNDLE);
-	const card = window.document.createElement("generative-dash-card");
-	card.setConfig({ type: "custom:generative-dash-card", mode: "ask", assist_agent: "default", ...config });
+	const card = window.document.createElement("better-assist-card");
+	card.setConfig({ type: "custom:better-assist-card", mode: "ask", assist_agent: "default", ...config });
 	card.hass = {
 		states: Object.fromEntries(states.map((e) => [e.entity_id, e])),
 		entities: Object.fromEntries(states.map(({ entity_id }) => [entity_id, { entity_id, area_id: entity_id.includes("bedroom") ? "bedroom" : null }])),

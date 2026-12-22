@@ -1,23 +1,21 @@
 # Better-Assist
 
-Formerly Generative Dash. The IDs keep the old name, so existing setups keep working: the card type `custom:generative-dash-card`, the
-`generative_dash` integration and the `generative_dash_show` event.
-
-A Home Assistant integration and Lovelace card that turns a search box into a dashboard. Type what you are looking for and
-get real Home Assistant cards for it. Ask a question or give a command and it can hand it to Assist or to an AI model.
+Ask your home a question and get the answer with real Home Assistant cards. Better-Assist is an integration and a dashboard card.
 
 ![Searching for lights that are on](docs/images/search.png)
 
-## What it does
+## What you can type
 
-- **Search** finds entities by name, room, type or state, with typo tolerance. It runs in the browser, with no model or network.
-- **Matches as you type**, in Search and in Ask. Nothing leaves the browser until you press Enter.
-- **Ask** (optional) routes each request to Assist, an AI model, the offline search or a page in Home Assistant.
-- **No card for it?** With `assist_agent` set, a request that matches nothing gets the reply from Assist instead.
-- **One clear match, one card:** `desk lamp` shows just that lamp, with the other matches behind **Show more**.
-- **History questions** such as `when did the garage last open` are answered from Home Assistant's own history.
-- **Automations** can show messages and cards on it with the `generative_dash_show` event.
-- Calendar questions show a calendar, and words like `graph` or `last 24h` add a history graph.
+| You type | You get |
+| --- | --- |
+| `desk lamp` | That lamp's card. Matches show as you type. |
+| `how warm is the bedroom` | A short answer from your AI model, with the card for it |
+| `turn off the kitchen lights` | Home Assistant's Assist does it |
+| `running timers` | What is running and how long is left |
+| `when did the garage last open` | The answer from Home Assistant's history |
+| `calendar today`, `power last 24h` | A calendar or a graph |
+
+Automations can show messages and cards on it too, with the `better_assist_show` event.
 
 | Ask about a device | Control what you find |
 | --- | --- |
@@ -27,55 +25,52 @@ Screenshots use Home Assistant's demo devices.
 
 ## Install
 
-1. In HACS, open the three-dot menu, choose **Custom repositories**, add `https://github.com/sriramsv/better-assist` as an **Integration**.
+1. In HACS, open the three-dot menu, choose **Custom repositories** and add `https://github.com/sriramsv/better-assist` as an **Integration**.
 2. Find **Better-Assist**, select **Download**, and restart Home Assistant.
 3. Go to **Settings > Devices & services > Add integration > Better-Assist**.
-4. Add the card to a dashboard. No Lovelace resource is needed.
+4. Add the card to a dashboard:
 
 ```yaml
-type: custom:generative-dash-card
-```
-
-## Common options
-
-```yaml
-type: custom:generative-dash-card
+type: custom:better-assist-card
 mode: ask                                   # search (default) or ask
 assist_agent: conversation.home_assistant   # lets Ask use Assist
-results: dropdown                           # dropdown (default) or inline
-chip: true                                  # fold the bar into a chip
-position: bottom-right                      # pin it to the corner
 ```
 
-The [reference](docs/reference.md) covers every option, the query words, AI providers and automation events.
+To fold it into a chip in the corner, add `chip: true` and `position: bottom-right`. The [reference](docs/reference.md) covers every option.
 
-## AI provider
+### Coming from Generative Dash
 
-Search needs none. **Ask AI** uses an AI integration you already have in Home Assistant (llama.cpp, OpenRouter, OpenAI or
-Ollama), or a URL and key you set in this integration's options.
+Version 0.7.0 changed the IDs, so it installs as a new integration:
 
-## Privacy
+1. Note your AI settings, delete the Generative Dash integration, and remove it in HACS.
+2. Install Better-Assist as above and enter the settings again.
+3. Change `custom:generative-dash-card` to `custom:better-assist-card` in dashboards, and `generative_dash_show` to `better_assist_show` in automations.
 
-Search stays in your browser, except that with `assist_agent` set, pressing Enter on a search with no results sends it to Assist. Ask AI sends your request and a list of up to 400 devices (names, rooms and current states, including who is home) to the configured provider; with a
-local model for both stages nothing leaves your network. API keys are kept in Home Assistant and never sent to the browser.
+## AI and privacy
+
+Searching needs no AI and stays in your browser. For questions, Better-Assist uses an AI integration you already have (llama.cpp,
+OpenRouter, OpenAI or Ollama), or a URL and key you set in its options.
+
+A question sends your words and a list of up to 400 devices to that AI: names, rooms and current states, including who is home. With a
+local model this stays on your network. API keys stay in Home Assistant and are never sent to the browser. To keep questions away from
+the AI, set `ask_route: assist`.
 
 ## Troubleshooting
 
-- Card looks old after an update (no chip, old layout): the browser cached the bundle (its URL stays `?v=<version>`). Hard refresh (Cmd/Ctrl+Shift+R) on each device, or bump the integration version and restart HA.
-- Card not found: bundle missing; check the log for the warning, then download the integration again.
-- 503 `not configured`: integration not set up or failed to load (Ask AI only).
-- Render shows "Render failed": see the cause on the dashboard and the HA log (`custom_components.generative_dash`).
-- 429: more than 10 requests in 10 seconds.
-- Plan returns `{"calls":[]}`: the model output was unusable and no keyword hint matched; rephrase.
+| Problem | Try |
+| --- | --- |
+| The card looks old after an update | Hard refresh the browser (Cmd/Ctrl+Shift+R) on each device |
+| The card is not found | Check that the integration is added, then download it again and restart |
+| "AI planning unavailable" | Check the AI settings, then the Home Assistant log for `custom_components.better_assist` |
+| Error 429 | More than 10 requests in 10 seconds; wait a moment |
 
-## Source code
+## Development
 
-The card's original TypeScript source is not included. Edit `src/generative-dash-card.js` (the readable bundle), then build the minified
-file that ships:
+The card's original TypeScript source is not included. Edit the readable bundle in `src/`, then build the file that ships:
 
 ```sh
-npx esbuild@0.28.2 src/generative-dash-card.js --bundle --format=esm --minify --charset=utf8 --legal-comments=inline \
-  --outfile=custom_components/generative_dash/frontend/generative-dash-card.js --allow-overwrite
+npx esbuild@0.28.2 src/better-assist-card.js --bundle --format=esm --minify --charset=utf8 --legal-comments=inline \
+  --outfile=custom_components/better_assist/frontend/better-assist-card.js --allow-overwrite
 ```
 
-The tests run against the shipped file; how to run them is at the top of each file in `tests/`.
+How to run the tests is at the top of each file in `tests/`.

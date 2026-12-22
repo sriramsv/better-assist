@@ -10,7 +10,7 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
-ROOT = Path(__file__).parents[1] / "custom_components" / "generative_dash"
+ROOT = Path(__file__).parents[1] / "custom_components" / "better_assist"
 _pkg = types.ModuleType("gd")  # a stand-in package, so __init__.py (which needs homeassistant) is not run
 _pkg.__path__ = [str(ROOT)]
 sys.modules["gd"] = _pkg

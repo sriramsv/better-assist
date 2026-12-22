@@ -9738,7 +9738,7 @@ function Ft(e) {
 	return Pt(e) ? (history.pushState(null, "", e), window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: !1 } })), !0) : !1;
 }
 // src/events/showEvent.ts
-var It = "generative_dash_show", Lt = 60, Rt = 300, zt = 80, Bt = /^[a-z0-9_]+\.[a-z0-9_]+$/, Vt = /[\u0000-\u001f\u007f]/g, Ht = (e, t) => {
+var It = "better_assist_show", Lt = 60, Rt = 300, zt = 80, Bt = /^[a-z0-9_]+\.[a-z0-9_]+$/, Vt = /[\u0000-\u001f\u007f]/g, Ht = (e, t) => {
 	if (typeof e != "string") return;
 	let n = e.replace(Vt, " ").replace(/\s+/g, " ").trim().slice(0, t);
 	return n === "" ? void 0 : n;
@@ -9844,8 +9844,8 @@ function Yt(e, t = () => !0, n = () => !1) {
 	};
 }
 var Xt = {
-	"/api/plan": "/api/generative_dash/plan",
-	"/api/render": "/api/generative_dash/render"
+	"/api/plan": "/api/better_assist/plan",
+	"/api/render": "/api/better_assist/render"
 };
 function Zt(e) {
 	return {
@@ -14341,7 +14341,7 @@ function Au(e) {
 	}, [e]), t;
 }
 // src/search/mode.ts
-var ju = "generative-dash:mode:", Mu = (e) => e === "search" || e === "ask";
+var ju = "better-assist:mode:", Mu = (e) => e === "search" || e === "ask";
 function Nu(e) {
 	let t = JSON.stringify(e), n = 5381;
 	for (let e = 0; e < t.length; e++) n = (n * 33 ^ t.charCodeAt(e)) >>> 0;
@@ -34122,7 +34122,7 @@ var HD = "{entity}", UD = 2048, WD = [
 	"constructor",
 	"prototype"
 ]), ZD = 80, QD = (e) => {
-	throw Error(`generative-dash-card: cards ${e}`);
+	throw Error(`better-assist-card: cards ${e}`);
 }, $D = (e) => typeof e == "object" && !!e && !Array.isArray(e);
 function eO(e, t, n) {
 	return e.length > ZD || !qD.test(e) ? QD(`${t}: "${e.slice(0, 40)}" is not a card type (use e.g. tile or custom:my-card)`) : (e.startsWith("custom:") || (n ? WD.includes(e) : KD.has(e)) || QD(`${t}: unknown built-in card type "${e}". Known: ${(n ? WD : [...KD]).join(", ")}, or custom:<name>`), e);
@@ -34143,7 +34143,7 @@ function rO(e, t) {
 function iO(e) {
 	if (e === void 0) return;
 	let t = (e) => {
-		throw Error(`generative-dash-card: calendar_card ${e}`);
+		throw Error(`better-assist-card: calendar_card ${e}`);
 	};
 	if (typeof e == "string") return eO(e, "calendar_card", !1);
 	if (!$D(e) || typeof e.type != "string") return t("must be a card type string (e.g. custom:atomic-calendar-revive) or an object with a string \"type\"");
@@ -37097,7 +37097,7 @@ var yN = () => {
 	} catch {
 		return;
 	}
-}, bN = (e) => `generative-dash:recent:${e}`, xN = (e, t) => vN(yN()?.getItem(bN(e)), t);
+}, bN = (e) => `better-assist:recent:${e}`, xN = (e, t) => vN(yN()?.getItem(bN(e)), t);
 function SN(e, t) {
 	try {
 		yN()?.setItem(bN(e), JSON.stringify(t));
@@ -37723,7 +37723,7 @@ function bP(e, { assist: t, mode: n }) {
 	}
 }
 // src/intent/routeFeedback.ts
-var xP = "generative-dash:route-feedback", SP = 200, CP = () => {
+var xP = "better-assist:route-feedback", SP = 200, CP = () => {
 	try {
 		return globalThis.localStorage;
 	} catch {
@@ -37737,7 +37737,7 @@ var xP = "generative-dash:route-feedback", SP = 200, CP = () => {
 ];
 function TP() {
 	try {
-		let e = JSON.parse(CP()?.getItem("generative-dash:route-feedback") ?? "[]");
+		let e = JSON.parse(CP()?.getItem("better-assist:route-feedback") ?? "[]");
 		return Array.isArray(e) ? e.flatMap((e) => {
 			let t = e;
 			return t && typeof t.text == "string" && typeof t.at == "number" && wP.includes(String(t.from)) && wP.includes(String(t.to)) ? [{
@@ -38883,7 +38883,7 @@ var bF = 2e3, xF = ["dropdown", "inline"], SF = ["inline", "bottom-right"], CF =
 	"card_mod",
 	"card_type"
 ]), DF = /^[a-z][a-z0-9_]{0,39}$/, OF = /* @__PURE__ */ new Set(/* @__PURE__ */ "mode.domains.query.preset.title.height.suggestions.area.entities.name.group_by_area.columns.limit.results.cards.exclude_domains.exclude_entities.pinned_entities.calendar_card.recent_queries.assist_agent.ask_route.show_events.show_headings.control_first.include_hidden.ask_render.chip.chip_label.close_after.position.offset_bottom.offset_right".split(".")), kF = (e) => {
-	throw Error(`generative-dash-card: ${e}`);
+	throw Error(`better-assist-card: ${e}`);
 }, AF = /^(?:default|conversation\.[a-z0-9_]{1,80})$/;
 function jF(e) {
 	if (e != null && e !== "") return typeof e != "string" || !AF.test(e) ? kF("assist_agent must be default or a conversation agent id like conversation.home_assistant") : e;
@@ -38973,10 +38973,10 @@ var RF = (e, t = !1, n = !1) => n ? 1 : e === void 0 ? t ? 2 : 6 : Math.max(1, M
 	min_columns: 3,
 	min_rows: 1,
 	rows: n ? 1 : e === void 0 ? t ? "auto" : 6 : Math.max(1, Math.ceil(e / 56))
-}), BF = "generative-dash-card";
+}), BF = "better-assist-card";
 function VF(e) {
 	let t = e.customCards ?? [];
-	t.some((e) => e.type === "generative-dash-card") || (e.customCards = [...t, {
+	t.some((e) => e.type === "better-assist-card") || (e.customCards = [...t, {
 		type: BF,
 		name: "Better-Assist",
 		description: "Search your entities, get the right card for each result",
@@ -39055,7 +39055,7 @@ function JF(e) {
 	return c.setAttribute("aria-label", "Domain cards"), c;
 }
 // src/card/CardEditor.ts
-var YF = "generative-dash-card-editor", XF = {
+var YF = "better-assist-card-editor", XF = {
 	show_events: "Show messages from automations",
 	assist_agent: "Assist agent (Ask sends commands and questions to it)",
 	ask_route: "Where Ask sends requests",

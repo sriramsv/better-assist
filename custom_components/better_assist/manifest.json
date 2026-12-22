@@ -1,5 +1,5 @@
 {
-  "domain": "generative_dash",
+  "domain": "better_assist",
   "name": "Better-Assist",
   "codeowners": [],
   "after_dependencies": ["llama_cpp", "open_router", "openai_conversation", "ollama"],
@@ -10,5 +10,5 @@
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/sriramsv/better-assist/issues",
   "requirements": [],
-  "version": "0.6.6"
+  "version": "0.7.0"
 }

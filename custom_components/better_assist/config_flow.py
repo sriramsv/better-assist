@@ -69,7 +69,7 @@ def _form(flow: Any, step_id: str, values: dict[str, Any], errors: dict[str, str
     return flow.async_show_form(step_id=step_id, data_schema=_schema(values, provider_options(flow.hass, stored)), errors=errors)
 
 
-class GenerativeDashFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
+class BetterAssistFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
@@ -85,7 +85,7 @@ class GenerativeDashFlow(config_entries.ConfigFlow, domain=c.DOMAIN):
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> config_entries.OptionsFlow:
-        return GenerativeDashOptions()
+        return BetterAssistOptions()
 
 
 try:  # newer HA reloads the entry itself when options change
@@ -96,7 +96,7 @@ except ImportError:  # pragma: no cover - older HA; __init__ adds an update list
 RELOADS_ITSELF = _OptionsBase is not config_entries.OptionsFlow
 
 
-class GenerativeDashOptions(_OptionsBase):
+class BetterAssistOptions(_OptionsBase):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:

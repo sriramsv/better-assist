@@ -31,24 +31,24 @@ class _Base(HomeAssistantView):
 
 
 class PlanView(_Base):
-    url = "/api/generative_dash/plan"
-    name = "api:generative_dash:plan"
+    url = "/api/better_assist/plan"
+    name = "api:better_assist:plan"
 
     async def post(self, request: web.Request) -> web.StreamResponse:
         return await self._run(handle_plan, request)
 
 
 class RenderView(_Base):
-    url = "/api/generative_dash/render"
-    name = "api:generative_dash:render"
+    url = "/api/better_assist/render"
+    name = "api:better_assist:render"
 
     async def post(self, request: web.Request) -> web.StreamResponse:
         return await self._run(handle_render, request)
 
 
 class ProvidersView(_Base):
-    url = "/api/generative_dash/providers"
-    name = "api:generative_dash:providers"
+    url = "/api/better_assist/providers"
+    name = "api:better_assist:providers"
 
     async def get(self, request: web.Request) -> web.StreamResponse:
         return await self._run(handle_providers, request)

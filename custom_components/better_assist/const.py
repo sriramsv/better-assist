@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-DOMAIN = "generative_dash"
-VERSION = "0.6.6"
-URL_BASE = "/generative_dash"
-CARD_JS = "generative-dash-card.js"
+DOMAIN = "better_assist"
+VERSION = "0.7.0"
+URL_BASE = "/better_assist"
+CARD_JS = "better-assist-card.js"
 
 LEGACY_MODELS = ("", "anthropic/claude-haiku-5.5", "Qwen3.6-35B-A3B-MLX-4bit")
 NO_PROVIDER_MSG = (
