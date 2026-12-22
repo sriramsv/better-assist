@@ -105,12 +105,12 @@ test("when nothing can answer, Assist's own reply is shown and each is asked onc
 	assert.ok(card.text().includes(UNKNOWN));
 });
 
-test("a search without a match never costs an Ask AI call", async (t) => {
+test("a search without a match costs one Assist and one Ask AI call at most", async (t) => {
 	const card = await open(t, { reply: speech("error", UNKNOWN) });
 	card.submit("zzqx");
-	await until(() => card.text().includes(UNKNOWN), "the Assist reply");
+	await until(() => card.log.plan.length === 1 && card.text().includes(UNKNOWN), "the Assist reply");
 	await new Promise((r) => setTimeout(r, 300));
-	assert.deepEqual([card.log.assist.length, card.log.plan.length], [1, 0]);
+	assert.deepEqual([card.log.assist.length, card.log.plan.length], [1, 1]);
 });
 
 test("choosing Ask AI by hand never sends the command to Assist again", async (t) => {
@@ -199,9 +199,9 @@ for (const mode of ["search", "ask"]) {
 
 test("Ask AI shows the one named device first, then the rest", async (t) => {
 	const calls = [{ tool: "search_entities", args: { query: "desk lamp" } }];
-	const card = await open(t, { config: { results: "inline" }, states: MANY, calls });
+	const card = await open(t, { config: { results: "inline", ask_route: "ask" }, states: MANY, calls });
 	card.submit("show me the controls for the desk lamp");
-	await until(() => card.text().includes("Showing 1 of 3"), "one card");
+	await until(() => card.text().includes("Showing 1 of 2"), "one card");
 	assert.ok(!card.text().includes("Desk lamp strip"));
 	card.clickText("Show more");
 	await until(() => card.text().includes("Desk lamp strip"), "the other matches");
@@ -319,10 +319,91 @@ for (const [what, submit, native, single] of [
 ]) {
 	test(`${what} uses ${single ? "the full width" : "two columns"}`, async (t) => {
 		const calls = [{ tool: "search_entities", args: { query: submit.includes("lamp") ? "desk lamp" : "desk" } }];
-		const card = await open(t, { states: MANY, native, calls, history: past({}) });
+		const card = await open(t, { config: what.includes("Ask AI") ? { ask_route: "ask" } : {}, states: MANY, native, calls, history: past({}) });
 		card.submit(submit);
 		await until(() => card.route() && card.columns(), "the result grid");
 		await new Promise((r) => setTimeout(r, 200));
 		assert.equal(card.columns(), single ? "1" : "2");
 	});
 }
+
+const timers = (kitchen, more) => [
+	...MANY,
+	entity("light.kitchen", "on", "Kitchen lamp"),
+	entity("light.kitchen_strip", "off", "Kitchen light strip"),
+	entity("input_number.kitchen_light_timeout", "2", "Kitchen Light Timeout"),
+	entity("timer.kitchen_light_timeout", kitchen, "Kitchen Light Timeout", more),
+	entity("timer.rack_fan", "idle", "Rack Fan Timer"),
+];
+const running = timers("active", { finishes_at: new Date(Date.now() + 5 * 60e3).toISOString() });
+
+for (const [query, states, expected] of [
+	["running timer", running, /Kitchen Light Timeout is running, about 5 minutes left \(until .+\)/],
+	["which timers are running", running, /Kitchen Light Timeout is running/],
+	["is the kitchen light timeout running", running, /Yes, Kitchen Light Timeout is running/],
+	["how long is left on the kitchen light timeout", running, /about 5 minutes left/],
+	["is the kitchen light timer running", timers("idle"), /No, Kitchen Light Timeout is not running/],
+	["running timers", timers("idle"), /None of your 2 timers are running/],
+]) {
+	test(`timers: "${query}" (${states === running ? "running" : "idle"}) is answered without Assist or AI`, async (t) => {
+		const card = await open(t, { states });
+		card.submit(query);
+		await until(() => expected.test(card.text()), "the timer answer");
+		assert.deepEqual([card.log.assist.length, card.log.plan.length], [0, 0]);
+		assert.doesNotMatch(card.text(), /Kitchen lamp|Kitchen light strip/);
+	});
+}
+
+test("the timer is found, not the lights, while typing and with 'show me'", async (t) => {
+	const card = await open(t, { config: { results: "inline" }, states: running });
+	card.type("kitchen light timer");
+	await until(() => card.text().includes("1 result"), "the live result");
+	assert.match(card.cards(), /Kitchen Light Timeout/);
+	assert.doesNotMatch(card.cards(), /Kitchen lamp|Kitchen light strip/);
+	card.submit("show me the kitchen light timer");
+	await until(() => card.route() === "search", "the search route");
+	assert.equal(card.log.plan.length, 0);
+});
+
+test("starting a timer is still a command for Assist", async (t) => {
+	const card = await open(t, { states: running });
+	card.submit("turn off the kitchen light timer");
+	await until(() => card.text().includes("It is a fine day"), "the Assist answer");
+	assert.equal(card.log.assist.length, 1);
+});
+
+const HOUSE = [
+	entity("vacuum.robo", "docked", "Robo X1"),
+	entity("sensor.robo_battery", "72", "Robo X1 Battery", { device_class: "battery" }),
+	entity("sensor.sink_battery", "90", "Sink Battery", { device_class: "battery" }),
+	entity("script.night", "off", "Kitchen: Night Scene"),
+	entity("cover.garage", "closed", "Garage Door", { device_class: "garage" }),
+	entity("lock.garage", "unlocked", "Garage Lock Remote"),
+	entity("input_select.trash", "Inside", "Trash Location"),
+];
+for (const [query, shown, hidden] of [
+	["vacuum battery", /Robo X1 Battery/, /Sink/],
+	["kitchen night scene", /Kitchen: Night Scene/, /Garage/],
+	["garbage", /Trash Location/, /Garage/],
+	["is the garage locked", /No, Garage Lock Remote is unlocked/, /Garage Door/],
+]) {
+	test(`ranking: "${query}" is found without Assist or AI`, async (t) => {
+		const card = await open(t, { config: { results: "inline" }, states: HOUSE });
+		card.submit(query);
+		await until(() => shown.test(card.cards()), "the device");
+		assert.doesNotMatch(card.cards(), hidden);
+		assert.deepEqual([card.log.assist.length, card.log.plan.length], [0, 0]);
+	});
+}
+
+test("blinds do not find the garage door", async (t) => {
+	const card = await open(t, { states: HOUSE });
+	card.submit("blinds");
+	await until(() => card.log.assist.length === 1, "the Assist call");
+});
+
+test("a command that spells out a device's name still goes to Assist", async (t) => {
+	const card = await open(t, { states: [...HOUSE, entity("script.dim", "off", "Turn Off Sofa Lamp")] });
+	card.submit("turn off sofa lamp");
+	await until(() => card.log.assist.length === 1, "the Assist call");
+});

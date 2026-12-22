@@ -22,6 +22,7 @@ PLAN_RULES = "\n".join(
         "Return the searches that find the entities the user wants to see or control; you do not write the answer. The matches are shown as cards, controls first.",
         "Use query (the user's own words) for named things like 'garage', 'front door', 'kitchen lamp', 'robot vacuum'.",
         "Use area only when the user names a room together with a domain ('lights in the kitchen').",
+        "When a word is not what Home Assistant calls the thing, translate it: 'aircon' is domain climate, 'telly' is domain media_player, a running timer is domain timer with state active.",
         "Return ONE search unless the user clearly asks about two different things.",
         "list_areas is ONLY for questions about which rooms exist, never to look inside a room.",
         "Never add a broad 'all <domain>' search as a safety net.",

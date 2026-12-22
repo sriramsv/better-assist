@@ -9532,6 +9532,10 @@ var it = (e, t) => {
 	return n === void 0 ? void 0 : Math.round(Math.min(100, Math.max(0, n * t)));
 };
 function at(e, t) {
+	if (e === "timer") return {
+		...typeof t.finishes_at == "string" ? { finishes_at: t.finishes_at } : {},
+		...typeof t.remaining == "string" ? { remaining: t.remaining } : {}
+	};
 	if (e === "cover") {
 		let e = it(t.current_position, 1);
 		return e === void 0 ? {} : { position: e };
@@ -24159,6 +24163,172 @@ function Ib(e, t, n, r) {
 		k: gg(e.entity, r.text, r.controlFirst)
 	})).sort((e, t) => _g(e.k, t.k) || t.h.score - e.h.score || vg(e.k, t.k) || Fb(e.h.entity.area, t.h.entity.area) || e.h.entity.name.localeCompare(t.h.entity.name, "en") || e.h.entity.entity_id.localeCompare(t.h.entity.entity_id, "en")).map((e) => e.h);
 }
+// src/search/rank.ts
+// Words Home Assistant does not use itself, mapped to what they mean there.
+Object.assign(Q6, {
+	timer: Y6("timers", "timer"),
+	timeout: Y6("timers", "timer"),
+	countdown: Y6("timers", "timer"),
+	camera: Y6("cameras", "camera"),
+	cam: Y6("cameras", "camera"),
+	vacuum: Y6("vacuums", "vacuum"),
+	hoover: Y6("vacuums", "vacuum"),
+	weather: Y6("weather", "weather"),
+	forecast: Y6("weather", "weather"),
+	television: Y6("media", "media_player"),
+	telly: Y6("media", "media_player"),
+	music: Y6("media", "media_player"),
+	heater: Y6("climate", "climate"),
+	running: Z6("running", "active", "cleaning", "playing", "mowing", "on"),
+	active: Z6("active", "active", "cleaning", "playing", "mowing", "on"),
+	paused: Z6("paused", "paused"),
+	idle: Z6("idle", "idle"),
+	docked: Z6("docked", "docked"),
+	playing: Z6("playing", "playing"),
+	cleaning: Z6("cleaning", "cleaning")
+});
+// For ranking, a door is also a cover or a lock (the filter reading keeps door sensors only).
+var RANK_WORDS = { door: X6("doors", [
+	"binary_sensor",
+	"cover",
+	"lock"
+], "door", "garage_door", "garage", "gate", "opening") }, FILLER = /^(?:controls?|dashboard|cards?|status|state|current|currently|now|please|left|remaining|long|much|many|how|it|its|been|time|still|check)$/;
+RANK_WORDS.blind = RANK_WORDS.shade = X6("covers", ["cover"], "blind", "shade", "curtain", "shutter", "awning");
+RANK_WORDS.presence = X6("presence", ["binary_sensor", "person"], "occupancy", "presence");
+// Updates and scenes often carry a device's name, so they only win by name when asked for.
+var namesDevice = (e, t) => e.domain !== "update" && e.domain !== "scene" || t.toLowerCase().includes(e.domain);
+// Everyday words for the ones used in names.
+var SAME_WORD = {
+	couch: "sofa",
+	settee: "sofa",
+	washroom: "bathroom",
+	restroom: "bathroom",
+	garbage: "trash",
+	rubbish: "trash",
+	groceries: "shopping",
+	grocery: "shopping"
+};
+var nameWords = /* @__PURE__ */ new Map(), wordsOf = (e = "") => {
+	let t = nameWords.get(e);
+	return t || (nameWords.size > 2e4 && nameWords.clear(), nameWords.set(e, t = pt(e))), t;
+};
+// How well a word matches a list of words, 0 to 1: same, start or end of ("yard" in "frontyard", not "rain" in "strainer"),
+// one or two typos (from 4 letters), or two words written as one.
+function wordScore(e, t) {
+	if (Object.hasOwn(SAME_WORD, e) && !t.includes(e)) e = SAME_WORD[e];
+	let r = e.split("_").filter(Boolean);
+	if (r.length > 1) return Math.min(...r.map((e) => wordScore(e, t)));
+	let n = _t(e, t.filter((t) => e.length >= 5 || t.startsWith(e) || e.length === 4 && (t.endsWith(e) || !t.includes(e))), "");
+	if (n >= .7 || e.length < 5) return n;
+	for (let r = 0; r + 1 < t.length; r++) if (t[r] + t[r + 1] === e) return .9;
+	return n;
+}
+// "vacuum battery": the battery sensor carries the vacuum's name, not the word vacuum.
+function matchTerm(e, t, o = []) {
+	let n = e.k, r = wordsOf(t.name);
+	if (n && !n.domains) return Ab(t, n.states ?? []) && Mb(t, n.below) ? {
+		score: 1,
+		by: "state"
+	} : {
+		score: r.includes(e.w) ? 1 : 0,
+		by: "name"
+	};
+	let i = wordScore(e.w, r), a = n && (n.domains.includes(t.domain) || e.w.startsWith("scene") && t.domain === "script" && r.includes("scene")) && Ab(t, n.states ?? []) && (!n.classes || !Ob.has(t.domain) && !(t.domain === "cover" && t.device_class) || n.classes.includes(t.device_class ?? "")) ? .95 : 0;
+	return a ? {
+		score: Math.max(a, i),
+		by: "type"
+	} : i >= ft ? {
+		score: i,
+		by: "name"
+	} : {
+		score: Math.max(o.some((e) => t.name.startsWith(e)) ? .85 : 0, wordScore(e.w, wordsOf(t.area)) * .9, wordScore(e.w, wordsOf(t.entity_id.slice(t.entity_id.indexOf(".") + 1))) * .8),
+		by: "place"
+	};
+}
+function termsOf(e, t) {
+	let n = ab(e);
+	return n.flatMap((e, r) => J6.has(e) || t && FILLER.test(e) || e === "on" && [
+		"the",
+		"my",
+		"a"
+	].includes(n[r + 1]) ? [] : [{
+		w: e,
+		i: r,
+		k: Object.hasOwn(SAME_WORD, e) ? void 0 : Object.hasOwn(RANK_WORDS, $6(e)) ? RANK_WORDS[$6(e)] : lb(e)
+	}]);
+}
+// Every word has to match: in the name, the kind of device, its state or its room. The last kind named is what is asked
+// for ("kitchen light timer" is a timer), so only that kind is kept, plus devices whose whole name was typed.
+function rankTerms(e, t, n, r) {
+	if (e.length === 0) return [];
+	let i = e.findLast((e) => e.k?.domains), a = ab(t), owners = new Map(e.filter((e) => e !== i && e.k?.domains).map((e) => [e, n.filter((t) => e.k.domains.includes(t.domain) && !Ob.has(t.domain)).map((e) => `${e.name} `)])), o = n.flatMap((t) => {
+		let n = [], r = 0;
+		for (let i of e) {
+			let e = matchTerm(i, t, owners.get(i));
+			if (e.score < ft) return [];
+			n.push(e.by), r += e.score;
+		}
+		let o = wordsOf(t.name), s = o.filter((e) => jt(e, a)).length / (o.length || 1);
+		return [{
+			entity: t,
+			score: r / e.length * (.7 + .3 * s) * (t.device_class === "battery" && !a.some((e) => /^batter/.test(e)) ? .9 : 1),
+			by: n,
+			typed: !i || n[e.indexOf(i)] === "type",
+			full: s === 1 && e.length > 1 && namesDevice(t, a.join(" "))
+		}];
+	});
+	return o.some((e) => e.typed) && (o = o.filter((e) => e.typed || e.full)), o.map((e) => ({
+		h: e,
+		k: gg(e.entity, t, r)
+	})).sort((e, t) => t.h.typed - e.h.typed || t.h.full - e.h.full || _g(e.k, t.k) || t.h.score - e.h.score || vg(e.k, t.k) || e.h.entity.name.localeCompare(t.h.entity.name, "en") || e.h.entity.entity_id.localeCompare(t.h.entity.entity_id, "en")).map((e) => e.h);
+}
+// Reads the text as written, then without filler words ("status", "how long is left on").
+function rankText(e, t, n = !0) {
+	let a;
+	for (let r of [!1, !0]) {
+		let i = termsOf(e, r), o = rankTerms(i, e, t, n);
+		if (o[0]?.typed) return {
+			terms: i,
+			hits: o
+		};
+		o.length > 0 && (a ??= {
+			terms: i,
+			hits: o
+		});
+	}
+	// "garage door open" while it is closed: still show the one device that was named.
+	let r = termsOf(e, !0).filter((e) => !e.k || e.k.domains), i = {
+		terms: r,
+		hits: rankTerms(r, e, t, n)
+	};
+	if (i.hits[0]?.typed && (i.hits.length === 1 || rankWinner(i))) return i;
+	return a ?? {
+		terms: [],
+		hits: []
+	};
+}
+// The one hit that is both fully named and of the kind asked for.
+function rankWinner({ terms: e, hits: t }) {
+	if (!e.some((e) => e.k?.domains) || e.some((e) => e.k && $6(e.w) !== e.w)) return;
+	let n = t.filter((e) => e.full && e.typed);
+	return n.length === 1 ? n[0].entity : void 0;
+}
+// How the best hit was matched, as removable chips.
+function rankParsed(e, { terms: t, hits: n }) {
+	let r = n[0];
+	return {
+		words: ab(e),
+		chips: t.map((e, t) => {
+			let n = r.by[t] === "type" ? "domain" : r.by[t] === "state" ? "state" : r.by[t] === "place" && wordScore(e.w, wordsOf(r.entity.area)) >= ft ? "area" : "name";
+			return {
+				id: `${n}:${e.i}`,
+				kind: n,
+				label: n === "area" ? r.entity.area : n === "name" ? e.w : e.k.label,
+				words: [e.i]
+			};
+		})
+	};
+}
 // src/search/bestMatch.ts
 // 1 when every word of the name was typed, 0.5 when none was (the match was on the room or the entity id).
 function nameShare(e, t) {
@@ -24182,29 +24352,34 @@ function bestMatch(e, t) {
 	}, c = s(!1);
 	return c.length === 0 && (c = s(!0)), c.length === 1 ? c[0] : void 0;
 }
-var Lb = 20, Rb = (e) => e.filtered || e.nameTokens.length > 0;
 function zb(e, t, n, r = {}) {
-	let i = Math.max(1, r.limit ?? 24), a = Tg(e, n, r.includeHidden).filter((e) => !r.excludeDomains?.includes(e.domain) && !r.excludeEntities?.includes(e.entity_id)), o = a.flatMap((e) => e.area ? [e.area] : []), s = Eb(n), c = s.calendar ? {
-		text: s.text,
-		graph: void 0
-	} : yb(s.text);
-	n = c.text;
-	let l = {
-		controlFirst: r.controlFirst !== !1,
-		text: n
-	}, u = fb(n, t, !1, o), d = s.calendar ? a.filter((e) => e.domain === "calendar") : a, f = Rb(u) || s.calendar ? Ib(d, u, r.domains, l) : [];
-	if (f.length === 0 && u.filtered) {
-		let e = fb(n, t, !0), i = Ib(d, e, r.domains, l);
-		i.length > 0 && (u = e, f = i);
+	let i = Math.max(1, r.limit ?? 24), a = Tg(e, n, r.includeHidden).filter((e) => !r.excludeDomains?.includes(e.domain) && !r.excludeEntities?.includes(e.entity_id)), o = r.controlFirst !== !1, s = Eb(n);
+	if (s.calendar) {
+		let e = a.flatMap((e) => e.area ? [e.area] : []), n = a.filter((e) => e.domain === "calendar"), c = {
+			controlFirst: o,
+			text: s.text
+		}, l = fb(s.text, t, !1, e), u = Ib(n, l, r.domains, c);
+		u.length === 0 && l.filtered && (l = fb(s.text, t, !0), u = Ib(n, l, r.domains, c));
+		let d = u.slice(0, Math.max(i, 20));
+		if (d.length > 0) return {
+			hits: d,
+			total: u.length,
+			hasMore: u.length > d.length,
+			parsed: l,
+			calendar: s.calendar
+		};
 	}
-	let m = r.single && !s.calendar ? bestMatch(n, f.map((e) => e.entity)) : void 0, p = m ? f.filter((e) => e.entity === m) : f.slice(0, s.calendar ? Math.max(i, Lb) : i);
+	// No calendar matched, so "schedule" or "calendar" may be part of a device's name.
+	let { text: c, graph: l } = yb(n), u = rankText(c, r.domains?.length ? a.filter((e) => r.domains.includes(e.domain)) : a, o), d = u.hits.length > 0, f = d && r.single ? rankWinner(u) ?? bestMatch(c, u.hits.map((e) => e.entity).filter((e) => namesDevice(e, c))) : void 0, p = f ? u.hits.filter((e) => e.entity === f) : u.hits.slice(0, i);
 	return {
 		hits: p,
-		total: f.length,
-		hasMore: f.length > p.length,
-		parsed: u,
-		...c.graph ? { graph: c.graph } : {},
-		...s.calendar ? { calendar: s.calendar } : {}
+		total: u.hits.length,
+		hasMore: u.hits.length > p.length,
+		parsed: d ? rankParsed(c, u) : {
+			words: ab(c),
+			chips: []
+		},
+		...l ? { graph: l } : {}
 	};
 }
 // src/host/offlineFallback.ts
@@ -24239,10 +24414,19 @@ function Wb(e, t) {
 	}) > 0;
 }
 function Gb(e, t) {
-	return t.domain && e.domain !== t.domain || t.state && Ub(e.state) !== Ub(t.state) ? !1 : !t.area || Wb(e, t.area);
+	return t.domain && e.domain !== t.domain || t.state && Ub(e.state) !== Ub(t.state) && !Ab(e, lb(Ub(t.state))?.states ?? [""]) ? !1 : !t.area || Wb(e, t.area);
 }
 function Kb(e, t) {
-	let n = t.query ?? "", r = Tg(e.entities(), n, e.includeHidden).filter((e) => Gb(e, t)), i = Cg(n), a = i ? r.map((e) => ({
+	let n = t.query ?? "", r = Tg(e.entities(), n, e.includeHidden).filter((e) => Gb(e, t)), i = Cg(n), l = i ? rankText(i, r, e.controlFirst !== !1).hits : [];
+	if (l.length > 0) {
+		let e = l.slice(0, t.limit ?? 50).map((e) => Hb(e.entity));
+		return {
+			total: l.length,
+			returned: e.length,
+			entities: e
+		};
+	}
+	let a = i ? r.map((e) => ({
 		e,
 		s: yt(i, e) * nameShare(e.name, ab(i))
 	})).filter((e) => e.s > 0) : r.map((e) => ({
@@ -37545,7 +37729,8 @@ function EP(e, t = Date.now()) {
 	} catch {}
 }
 // src/components/useRoutedAsk.ts
-var DP = (e) => e.phase === "done" && (e.error !== null || e.result?.kind === "error");
+// "kitchen night scene" names a device; a command starts with what to do.
+var COMMAND_VERB = /\b(?:turn|switch|set|open|close|shut|lock|unlock|start|stop|pause|resume|play|skip|mute|unmute|dim|brighten|raise|lower|increase|decrease|activate|run|cancel|add|remove|arm|disarm|dock|clean|make|change|enable|disable|toggle|restart|reboot|send|remind|announce|call|ring|locate|return|put|go)\b/i, DP = (e) => e.phase === "done" && (e.error !== null || e.result?.kind === "error");
 function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history: p, found: d, direct: f }) {
 	let [a, o] = (0, _.useState)(null), m = (0, _.useRef)(void 0), s = (0, _.useCallback)((n, r, i, a, s) => {
 		m.current = s, o({
@@ -37576,9 +37761,17 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history:
 			assist: n,
 			mode: r
 		});
-		if (a.route === "status") {
+		if (r === "auto" && (a.route === "ask" || a.intent === "command" && !COMMAND_VERB.test(t)) && d(t)) s("search", t, {
+			...a,
+			route: "search",
+			reason: "found in your devices"
+		}, !1);
+		else if (a.route === "status" || r === "auto" && a.intent !== "command" && TIMER_ASK.test(t)) {
 			let e = i(t);
-			e ? s("status", t, a, !1, e) : s("assist", t, {
+			e ? s("status", t, a, !1, e) : a.route !== "status" && d(t) ? s("search", t, {
+				...a,
+				route: "search"
+			}, !1) : s("assist", t, {
 				...a,
 				route: "assist",
 				reason: "no matching device, so asking Assist"
@@ -37587,7 +37780,7 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history:
 			...a,
 			route: "assist",
 			reason: "nothing matched, so asking Assist"
-		}, !0) : s(a.route, t, a, !1);
+		}, !1) : s(a.route, t, a, !1);
 	}, [
 		s,
 		n,
@@ -37727,6 +37920,7 @@ function zP(e) {
 function BP(e) {
 	if (LP(e)) return `${e.name} is ${e.state}`;
 	let t = e.unit ? ` ${e.unit}` : "";
+	if (e.domain === "timer") return timerText(e);
 	if (e.domain === "lock") return `${e.name} is ${IP(e.state)}`;
 	if (RP(e)) {
 		let t = zP(e) ?? IP(e.state);
@@ -37756,6 +37950,7 @@ function WP(e, t, n) {
 		score: yt(r, t),
 		key: gg(t, e, !0)
 	})).filter((e) => e.score > 0);
+	/\b(?:un)?locked\b/i.test(e) && a.some((e) => e.e.domain === "lock") && (a = a.filter((e) => e.e.domain === "lock"));
 	if (a.length === 0 || a.length > jP) return null;
 	let s = bestMatch(e, a.map((e) => e.e)), o = s ? [s] : a.sort((e, t) => _g(e.key, t.key) || t.score - e.score || e.e.name.localeCompare(t.e.name, "en")).slice(0, AP).map((e) => e.e);
 	return {
@@ -37765,6 +37960,42 @@ function WP(e, t, n) {
 		}),
 		entityIds: o.map((e) => e.entity_id)
 	};
+}
+// src/answer/stateAnswer.ts
+var TIMER_ASK = /\b(?:timers?|timeouts?|countdowns?)\b/i;
+function timerText(e) {
+	let t = Date.parse(e.finishes_at ?? ""), n = Date.now();
+	if (e.state === "active") return `${e.name} is running${t > n ? `, ${t - n < 6e4 ? "less than a minute" : `about ${agoText(n, t)}`} left (until ${new Date(t).toLocaleTimeString(void 0, {
+		hour: "numeric",
+		minute: "2-digit"
+	})})` : ""}`;
+	return e.state === "paused" ? `${e.name} is paused${e.remaining ? `, ${e.remaining} left` : ""}` : `${e.name} is not running`;
+}
+// "running timers", "is the kitchen light timeout running": says it for one device, or lists the ones in that state.
+function stateAnswer(e, t) {
+	let n = t.filter((e) => !xg(e)), r = [termsOf(e, !1), termsOf(e, !0)];
+	for (let t of r) {
+		let r = (e) => e.k && !e.k.domains, i = t.filter(r), a = t.filter((e) => !r(e)), o = a.findLast((e) => e.k?.domains), s = {
+			terms: a,
+			hits: rankTerms(a, a.map((e) => e.w).join(" "), n, !0).filter((e) => e.typed)
+		};
+		if (!o || s.hits.length === 0) continue;
+		let c = s.hits.length === 1 ? s.hits[0].entity : rankWinner(s);
+		if (c) return {
+			sentences: [i.length === 0 || !/^\s*(?:is|are)\b/i.test(e) ? BP(c) : `${i.every((e) => matchTerm(e, c).score === 1) ? "Yes" : "No"}, ${BP(c)}`],
+			entityIds: [c.entity_id]
+		};
+		if (i.length === 0) continue;
+		let l = s.hits.map((e) => e.entity).filter((e) => i.every((t) => matchTerm(t, e).by === "state")), u = i.map((e) => e.k.label).join(" and ");
+		return l.length === 0 ? {
+			sentences: [`None of your ${s.hits.length} ${a.every((e) => e.k?.domains) ? "" : "matching "}${o.k.label} are ${u}`],
+			entityIds: []
+		} : {
+			sentences: [...l.slice(0, AP).map(BP), ...l.length > AP ? [`and ${l.length - AP} more`] : []],
+			entityIds: l.slice(0, 8).map((e) => e.entity_id)
+		};
+	}
+	return null;
 }
 // src/answer/historyAnswer.ts
 var HISTORY_ASK = /^\s*(?:when\s+(?:did|was|were|has|have)|what\s+time\s+(?:did|was|were)|(?:when\s+was\s+)?(?:the\s+)?last\s+time|how\s+long\s+ago|how\s+long\s+(?:has|have))\b/i, HISTORY_VERBS = [
@@ -38039,7 +38270,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		assist: oe,
 		hasAssist: E,
 		askRoute: y,
-		status: (0, _.useCallback)((e) => WP(e, x.entities(), x.areas()), [x]),
+		status: (0, _.useCallback)((e) => TIMER_ASK.test(e) ? stateAnswer(e, x.entities()) : WP(e, x.entities(), x.areas()) ?? stateAnswer(e, x.entities()), [x]),
 		history: (0, _.useCallback)((e) => historyAnswer(e, x), [x]),
 		found: gt,
 		direct: m === "direct"

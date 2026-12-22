@@ -32,6 +32,12 @@ ArrowDown moves into the results); set `results: inline` to show them inside the
 
 The **search / Ask AI bar is always the top element** of the card (a `title`, when set, sits above it in HA's card-header style; with no `title` the bar is the first thing you see). The bar is one input with a compact **Search | Ask AI** toggle next to it. Under the bar is the **body**: your pinned content (`preset:` static view and/or `pinned_entities:`, up to 24 entities as native HA cards), always visible, scrolling on its own and filling the card when it is stretched. With nothing pinned the card is just the bar.
 
+**Ranking.** Every word must match: in the name, the kind of device ("lamp" is a light), its state, or its room and entity id, which
+count for less. The last kind named is what you want, so `kitchen light timer` finds the timer, not the lights. Results of that kind
+come first, then full-name matches, then controls before sensors and settings, then the closest name. Words of 4 letters or more may
+have a typo. The query is read as written, then without filler words, then without the state (`garage door open` while it is closed).
+`tests/golden.cjs` scores this on sample queries for your own home; the queries and device list stay in a file git ignores.
+
 ## Ask AI
 
 Switch the toggle to **Ask AI**, type a request and press Enter (or the send icon). The answer opens in the **same dropdown as Search**: a popover under the bar (inside the shadow root, fixed position, bar width, max 70vh with its own scroll, Escape or an outside click closes it, `aria-live` status for loading and errors). It shows suggestion chips on focus when the input is empty, a skeleton while loading, then the streamed dashboard; errors show inline in the popover. Closing keeps the last answer: focus the input to reopen it; a new request replaces it. The clear (x) button inside the input empties the input and the answer. Native cards in the answer stay interactive; only a more-info dialog closes the popover. `results: inline` renders results under the bar inside the card body instead, for both modes. The card calls, with
@@ -308,8 +314,9 @@ ask_route: auto                             # auto (default) | assist | ask
 | a question: `which lights are on`, `who is home`, `how many doors are unlocked` | **Assist** |
 | the state of one device: `front door status`, `is the front door locked`, `is the garage open` | **the card itself**, from your entities: a sentence per device plus its card, no Assist or model call. When no device matches it asks Assist instead. |
 | the past: `when did the garage last open`, `how long has the back door been unlocked` | **the card itself**, from Home Assistant's history (see below) |
-| `show me the controls for the fan`, `dashboard for the garage` | **Ask AI** (builds cards) |
-| a keyword: `lamp`, `low battery` | the offline **search** |
+| a timer: `running timers`, `how long is left on the kitchen timer` | **the card itself**, with the time left |
+| `show me the controls for the fan`, `dashboard for the garage` | the offline **search**; **Ask AI** when it finds nothing |
+| a keyword or a bare name: `lamp`, `low battery`, `kitchen night scene` | the offline **search** |
 | `calendar today`, `temperature graph last 24h` | the offline search (it has the calendar and graph cards) |
 | anything the classifier is not sure about (below 80% confidence) | the offline **search** |
 | anything that ends up with no matching card | **Assist**, and its reply is shown (see below) |
@@ -334,8 +341,7 @@ there is no override.
 - **While you type**, Ask shows the same live matches as Search, found in the browser. Enter sends the request.
 - **Calls per request**: typing makes none. Pressing Enter makes at most one Ask AI call (two with `ask_render: model`) and one Assist
   call, and many requests need neither. An unusable model reply is not retried; the offline search stands in.
-- **When Ask AI is skipped**: if the search found nothing and Assist could not help either, Assist's reply is shown. **Try Ask AI instead**
-  still asks it.
+- **Nothing found anywhere**: a search with no match goes to Assist, then once to Ask AI, and if that builds no card Assist's reply is shown.
 - **No matching card** (in `auto`): when the search finds nothing, or Ask AI finds nothing or fails, the request goes to Assist and its
   reply is shown, even when that reply is that it did not understand. Assist is asked once per request, and never after you chose
   **Try Ask AI instead** yourself. In Search mode the same happens when you press Enter on a search with no results (typing alone never
