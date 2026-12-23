@@ -21,10 +21,6 @@ class RenderInputError(ValueError):
     pass
 
 
-def system_prompt(mode: str) -> str:
-    return _PROMPTS["render_compact" if mode == "compact" else "render_full"]
-
-
 def truncate(value: Any, depth: int = 0) -> Any:
     if isinstance(value, str):
         return value if len(value) <= MAX_STRING else value[:MAX_STRING] + "...[truncated]"
@@ -70,11 +66,11 @@ def _shrink(result: Any) -> Any:
     return None if result is None else "[truncated]"
 
 
-def build_render_messages(message: str, results: list[dict[str, Any]], mode: str = "full") -> list[Message]:
+def build_render_messages(message: str, results: list[dict[str, Any]]) -> list[Message]:
     # keep the fence intact: untrusted text may not close it early
     data = _fit(results).replace("</data>", "<\\/data>")
     return [
-        {"role": "system", "content": system_prompt(mode)},
+        {"role": "system", "content": _PROMPTS["render_full"]},
         {"role": "user", "content": f"<data>\n{data}\n</data>\n\nRequest: {message}"},
     ]
 

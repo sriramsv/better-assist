@@ -15,18 +15,9 @@ _pkg = types.ModuleType("gd")  # a stand-in package, so __init__.py (which needs
 _pkg.__path__ = [str(ROOT)]
 sys.modules["gd"] = _pkg
 
-from gd import answer, clean, discover, handlers, llm_client, plan, ratelimit, render, resolve, validate  # noqa: E402
+from gd import answer, clean, const, discover, handlers, llm_client, plan, ratelimit, render, resolve  # noqa: E402
 
-CLOUD = {
-    "domain": "open_router", "entry_id": "e", "title": "OR", "loaded": True, "disabled": False, "data": {"api_key": "k"},
-    "subentries": [{"subentry_id": "s", "title": "t", "subentry_type": "conversation", "data": {"model": "cloud/m"}}],
-}
-
-
-def resolver(url: str, key: str = "", provider: str = "omlx") -> resolve.Resolver:
-    prefix = provider
-    cfg = {"plan_provider": provider, "plan_model": "m", f"{prefix}_base_url": url, f"{prefix}_api_key": key}
-    return resolve.Resolver(cfg, lambda: [CLOUD])
+AGENT = {"domain": "llama_cpp", "title": "Local", "data": {"base_url": "http://192.168.1.5:8080/v1"}, "options": {"chat_model": "m"}}
 
 
 class Http(unittest.IsolatedAsyncioTestCase):
@@ -110,7 +101,7 @@ class Http(unittest.IsolatedAsyncioTestCase):
 
     async def test_handlers_validate_then_answer(self) -> None:
         client = self.client("plan")
-        backend = handlers.Backend(client, client, "full", ratelimit.RateLimiter(3, 60), resolver("http://localhost/v1"))
+        backend = handlers.Backend(client, client, ratelimit.RateLimiter(3, 60), resolve.Resolver(lambda: AGENT))
         app = web.Application()
         app.router.add_post("/plan", lambda r: handlers.handle_plan(r, backend, "u"))
         runner = web.AppRunner(app)
@@ -143,7 +134,17 @@ class Pure(unittest.TestCase):
     def test_answer_written_as_text_is_read(self) -> None:
         text = '<think>{hm}</think>{"name":"show_cards","arguments":{"answer":"Yes.","entity_ids":["light.a","light.b"]}}'
         self.assertEqual(answer.parse_answer(text, ["light.a | A"]), {"answer": "Yes.", "entity_ids": ["light.a"]})
-        self.assertIsNone(answer.parse_answer("The lamp is on.", ["light.a | A"]))
+        self.assertIsNone(answer.parse_answer('{"calls":[]}', ["light.a | A"]))
+
+    def test_an_agent_that_answers_in_words_gets_the_cards_it_names(self) -> None:
+        devices = ["light.desk | Desk Lamp | | light | on", "sensor.desk | Desk Lamp Battery | | sensor | 80", "light.am | Am | | light | on"]
+        for text, ids in (
+            ("<think>x</think>The desk lamp battery is at 80%.", ["sensor.desk"]),
+            ("Desk Lamp Battery is low, Desk Lamp is on.", ["sensor.desk", "light.desk"]),
+            ("I am not sure. Same here.", []),
+        ):
+            self.assertEqual(answer.parse_answer(text, devices)["entity_ids"], ids)
+        self.assertIsNone(answer.parse_answer("<think>x</think> ", devices))
 
     def test_no_module_is_mistaken_for_an_ha_llm_platform(self) -> None:
         self.assertFalse((ROOT / "llm.py").exists())
@@ -157,27 +158,25 @@ class Pure(unittest.TestCase):
         results = [{"tool": "search_entities", "args": {}, "result": [{"n": "y" * 600}] * 100}]
         self.assertGreater(len(json.loads(render._fit(results))[0]["result"]), 1)
 
-    def test_local_provider_without_key_is_used(self) -> None:
-        for provider in ("omlx", "openai_compatible"):
-            choice = resolver("http://localhost:8000/v1", provider=provider).describe()["plan"]
-            self.assertEqual((choice["source"], choice["local"]), (provider, True))
+    def test_the_model_is_the_one_behind_the_pipeline(self) -> None:
+        agent = AGENT
+        resolver = resolve.Resolver(lambda: agent)
+        self.assertEqual(resolver.describe(), {"ai": {"source": "llama_cpp", "title": "Local", "model": "m", "local": True}})
+        self.assertEqual(resolver.endpoint("plan").extra_body, const.NO_THINKING_BODY)
+        self.assertIsNone(resolver.endpoint("render").extra_body)
+        agent = {"domain": "open_router", "title": "OR", "data": {"api_key": "sekret"}, "options": {"model": "cloud/m"}}
+        endpoint = resolver.endpoint("plan")  # the pipeline changed: no reload needed
+        self.assertEqual((endpoint.base_url, endpoint.model, endpoint.extra_body), (discover.OPENROUTER_BASE, "cloud/m", None))
+        self.assertNotIn("sekret", repr(resolver.resolve()) + str(resolver.describe()))
 
-    def test_cloud_url_without_key_falls_back(self) -> None:
-        for provider in ("omlx", "openai_compatible"):
-            choice = resolver("https://llm.example.com/v1", provider=provider).describe()["plan"]
-            self.assertEqual(choice["source"], "open_router")
-
-    def test_api_keys_stay_out_of_repr(self) -> None:
-        found = discover.discover([{**CLOUD, "data": {"api_key": "sekret"}}])
-        self.assertEqual(discover.pick(found), found[0])
-        self.assertNotIn("sekret", repr(found))
-
-    def test_form_validation(self) -> None:
-        self.assertEqual(validate.validate_input({}), {})
-        self.assertEqual(
-            validate.validate_input({"plan_provider": "omlx", "omlx_base_url": "nope", "plan_thinking": "x"}),
-            {"plan_model": "model_required", "omlx_base_url": "invalid_url", "plan_thinking": "invalid_plan_thinking"},
-        )
+    def test_an_agent_that_cannot_be_called_is_an_llm_error(self) -> None:
+        no_key = {"domain": "openai_conversation", "title": "x", "data": {}, "options": {"chat_model": "m"}}
+        other = {"domain": "anthropic", "title": "x", "data": {"api_key": "k"}, "options": {"chat_model": "m"}}
+        for agent in (None, no_key, other, {**AGENT, "options": {}}, {**AGENT, "data": {"base_url": "nope"}}):
+            resolver = resolve.Resolver(lambda agent=agent: agent)
+            self.assertEqual(resolver.describe(), {"ai": None})
+            with self.assertRaisesRegex(llm_client.LlmError, "Assist pipeline"):
+                resolver.endpoint("plan")
 
     def test_clean_strips_thinking_fences_and_trailing_prose(self) -> None:
         async def run() -> str:

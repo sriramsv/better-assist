@@ -36,7 +36,8 @@ SHOW_CARDS: dict[str, Any] = {
 }
 
 ANSWER_SYSTEM = f"""You answer questions about one home. Everything you know about it is the DEVICES list in the user message.
-Always reply by calling the show_cards tool, once. The user sees your answer text with a live card under it for each entity_id.
+Always reply by calling the show_cards tool, once. If you have no such tool, reply with only its arguments as JSON:
+{{"answer": "...", "entity_ids": ["..."]}}. Use no other tools: DEVICES is current. The user sees your answer text with a live card under it for each entity_id.
 
 DEVICES has one device per line: entity_id | name | room | kind | state. An empty room means it is not assigned to one.
 NOW is the current local time.
@@ -90,11 +91,21 @@ def build_answer_messages(message: str, devices: list[str], now: str) -> list[Me
     ]
 
 
+def _named(text: str, devices: list[str]) -> list[str]:
+    """Ids of the devices named in a text, in order. A longer name wins over a shorter one inside it; short names are too vague."""
+    names = {parts[1]: parts[0] for line in reversed(devices) if len(parts := line.split(" | ")) > 1 and len(parts[1]) > 3}
+    if not names:
+        return []
+    ids = {name.casefold(): entity_id for name, entity_id in names.items()}
+    pattern = "|".join(re.escape(name) for name in sorted(ids, key=len, reverse=True))
+    return [ids[name] for name in re.findall(rf"(?<!\w)(?:{pattern})(?!\w)", text.casefold())]
+
+
 def parse_answer(text: str, devices: list[str]) -> dict[str, Any] | None:
-    """Checked show_cards arguments. Entity ids that were not in the list are dropped."""
+    """Checked show_cards arguments, or a reply in words with the devices it names. Unlisted entity ids are dropped."""
     stripped = re.sub(r"<think>[\s\S]*?</think>", "", text)
     start = stripped.find("{")
-    parsed = repair_json(stripped[start:]) if start >= 0 else None
+    parsed = repair_json(stripped[start:]) if start >= 0 else {"answer": stripped, "entity_ids": _named(stripped, devices)}
     if isinstance(parsed, dict) and isinstance(parsed.get("arguments"), dict):  # the call written out as text
         parsed = parsed["arguments"]
     if not isinstance(parsed, dict) or not isinstance(parsed.get("answer"), str):

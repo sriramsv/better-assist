@@ -9803,11 +9803,12 @@ function Yt(e, t = () => !0, n = () => !1) {
 		},
 		assist: async ({ text: t, agentId: n, conversationId: r }) => {
 			let i = e();
+			if (!n) return pipelineAsk(i, t, r);
 			if (!i?.callApi) throw Error("Assist is not available in this Home Assistant");
 			return i.callApi("POST", "conversation/process", {
 				text: t,
 				language: i.language ?? "en",
-				...n ? { agent_id: n } : {},
+				agent_id: n,
 				...r ? { conversation_id: r } : {}
 			});
 		},
@@ -37186,7 +37187,7 @@ function UN(e) {
 // src/voice/icons.ts
 var MicIcon = Vu(/* @__PURE__ */ (0, B.jsx)("path", { d: "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3m5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92z" }), "Mic"), StopIcon = Vu(/* @__PURE__ */ (0, B.jsx)("path", { d: "M6 6h12v12H6z" }), "Stop");
 // src/voice/pipeline.ts
-// Speech goes through Home Assistant's preferred Assist pipeline: its speech-to-text for the question, its text-to-speech for the answer.
+// Runs stages of Home Assistant's preferred Assist pipeline: speech-to-text, its agent, and text-to-speech.
 var voiceContext, RECORDER = `registerProcessor("better-assist-recorder", class extends AudioWorkletProcessor {
 	process([[input]]) {
 		if (input) this.port.postMessage(Int16Array.from(input, (v) => Math.max(-1, Math.min(1, v)) * 32767));
@@ -37203,12 +37204,12 @@ function audioContext() {
 }
 // Runs one stage of the pipeline. Calls onEvent until the run ends; cancel() drops the rest.
 function pipelineRun(e, t, n, r) {
-	if (!e?.connection?.subscribeMessage) return r(Error("Voice is not available in this Home Assistant")), () => void 0;
+	if (!e?.connection?.subscribeMessage) return r(Error("The Assist pipeline is not available in this Home Assistant")), () => void 0;
 	let i = !1, a, o = () => {
 		i || (i = !0, a?.());
 	};
 	return e.connection.subscribeMessage((e) => {
-		i || (n(e), e.type === "error" ? (o(), r(Error(e.data?.message || "The voice assistant failed"))) : e.type === "run-end" && o());
+		i || (n(e), e.type === "error" ? (o(), r(Error(e.data?.message || "The Assist pipeline failed"))) : e.type === "run-end" && o());
 	}, {
 		type: "assist_pipeline/run",
 		timeout: 60,
@@ -37216,8 +37217,21 @@ function pipelineRun(e, t, n, r) {
 	}).then((e) => {
 		a = e, i && e();
 	}, (e) => {
-		i || (i = !0, r(Error(e?.message || "Could not start the voice assistant")));
+		i || (i = !0, r(Error(e?.message || "Could not start the Assist pipeline")));
 	}), o;
+}
+// Sends a text to the pipeline's agent, so its "prefer handling commands locally" setting applies. The reply is like conversation/process.
+function pipelineAsk(e, t, n) {
+	return new Promise((r, i) => {
+		pipelineRun(e, {
+			start_stage: "intent",
+			end_stage: "intent",
+			input: { text: t },
+			...n ? { conversation_id: n } : {}
+		}, (e) => {
+			e.type === "intent-end" ? r(e.data.intent_output) : e.type === "run-end" && i(Error("Assist gave no answer"));
+		}, i);
+	});
 }
 // Records until the pipeline hears silence or stop() is called, then calls onText once, or onError.
 function voiceListen(e, { onText: t, onHeard: n, onError: r }) {
@@ -37353,7 +37367,7 @@ var WN = {
 	pending: [],
 	result: null,
 	error: null
-}, GN = 3e4, KN = (e, t) => new Promise((n, r) => {
+}, GN = 6e4, KN = (e, t) => new Promise((n, r) => {
 	let i = setTimeout(() => r(/* @__PURE__ */ Error("Assist took too long to answer")), t);
 	e.then((e) => {
 		clearTimeout(i), n(e);
@@ -39146,7 +39160,7 @@ function LF(e) {
 		if (e !== void 0) return (typeof e != "number" || !Number.isFinite(e) || e < 0 || e > 400) && kF(`${t} must be a number of pixels between 0 and 400`), e;
 	}, h = m(t.offset_bottom, "offset_bottom"), g = m(t.offset_right, "offset_right"), _ = t.recent_queries ?? 6;
 	MF(_, 0, 12) || kF("recent_queries must be an integer between 0 and 12");
-	let v = jF(t.assist_agent);
+	let v = jF(t.assist_agent) ?? (r === "ask" ? "default" : void 0);
 	t.show_events !== void 0 && typeof t.show_events != "boolean" && kF("show_events must be true or false");
 	let y = t.ask_route ?? "auto";
 	typeof y == "string" && yP.includes(y) || kF(`ask_route must be one of ${yP.join(", ")}`), y === "assist" && v === void 0 && kF("ask_route assist needs assist_agent (default or a conversation.* entity id)");
@@ -39316,7 +39330,7 @@ var YF = "better-assist-card-editor", XF = {
 	ask: "Always Ask AI"
 }, $F = {
 	search: "Search (offline)",
-	ask: "Ask AI (needs a provider key)"
+	ask: "Ask AI"
 }, eI = {
 	light: "Lights",
 	switch: "Switches",
@@ -39528,7 +39542,7 @@ function cI(e, t = []) {
 				mode: "dropdown",
 				options: [{
 					value: "default",
-					label: "Default (Home Assistant's preferred agent)"
+					label: "Assist pipeline (default)"
 				}, ...t.map((e) => ({
 					value: e,
 					label: e

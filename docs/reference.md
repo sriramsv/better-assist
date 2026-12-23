@@ -45,47 +45,35 @@ Switch the toggle to **Ask AI**, type a request and press Enter (or the send ico
 - `POST /api/better_assist/plan` `{"message","devices":[...],"now"}` -> `{"calls":[{"tool":"show_cards","args":{"answer","entity_ids"}}],"degraded":false}`. Without `devices` (used by `ask_render: model`) it returns searches instead (tools: `search_entities`, `get_entity`, `list_areas`). `degraded: true` means the model failed or gave no usable call. The endpoint never errors to the browser for LLM failures or timeouts.
 - `POST /api/better_assist/render` `{"message","results":[...]}` -> streamed openui-lang text
 
-**Ask AI is one model call by default** (`ask_render: direct`). The card sends your request with a list of devices, one line each: `entity_id | name | room | kind | state`. That is the 60 closest matches to your words plus the home's main devices (lights, doors, climate, media, people, timers, scripts, presence, temperature...), at most 400 and never hidden ones. The model must reply with a `show_cards` tool call: the answer in one or two sentences and the entity ids to show, best first, at most 12. Entity ids that were not in the list are dropped. The card shows the sentence and builds a real card for each id. The prompt is `ANSWER_SYSTEM` in `answer.py`. A provider that refuses a required tool call is asked again with an optional one, and that is remembered until restart. `ask_render: model` keeps the older plan + render calls.
+**Ask AI is one model call by default** (`ask_render: direct`). The card sends your request with a list of devices, one line each: `entity_id | name | room | kind | state`. That is the 60 closest matches to your words plus the home's main devices (lights, doors, climate, media, people, timers, scripts, presence, temperature...), at most 400 and never hidden ones. The model must reply with a `show_cards` tool call: the answer in one or two sentences and the entity ids to show, best first, at most 12. Entity ids that were not in the list are dropped. The card shows the sentence and builds a real card for each id. The prompt is `ANSWER_SYSTEM` in `answer.py`. A provider that refuses a required tool call is asked again with an optional one, and that is remembered until restart. An agent that ignores tools can reply with the same JSON as text, or in words: then the card shows its words with the devices they name. `ask_render: model` keeps the older plan + render calls.
 
 **While it waits** the card shows a spinner and, under it, the matches it already found. If the AI is not reachable or gives no usable call, those matches stay, with the caption "AI planning unavailable, showing search results".
 
-**plan_thinking.** Options setting `off` (default) | `on`. With `off`, plan calls to LOCAL endpoints (discovered source marked local, provider oMLX, or a private/LAN URL) send `chat_template_kwargs: {"enable_thinking": false}`, which turns a 2-15 s reasoning plan into about 0.5 s. If the provider answers HTTP 400/422 to that extra field, the call is retried once without it and the integration remembers (in memory, per endpoint) not to send it again until restart. Cloud endpoints and render calls never get it. `on` leaves the model default. The plan timeout is 45 s for local endpoints and 90 s for cloud.
+**Thinking is off for local models.** Calls to a local endpoint (private/LAN URL) send `chat_template_kwargs: {"enable_thinking": false}`, which turns a 2-15 s reasoning reply into about 0.5 s. If the provider answers HTTP 400/422 to that extra field, the call is retried once without it and the integration remembers (in memory, per endpoint) not to send it again until restart. Cloud endpoints and render calls never get it. The timeout is 45 s for local endpoints and 90 s for cloud.
 
 **Ask AI shows only the cards**: no dashboard title, room headings or summary tiles (KpiCard, gauges, grids), controllable entities first, then status ones. Set `show_headings: true` to keep the title, headings and summaries. `control_first: true` (default) orders Search and Ask AI results in four tiers: 0 devices you operate (light, switch, cover, lock, climate, media_player, fan, camera, scene...), 1 status (sensor, binary_sensor, person...), 2 helpers and plumbing (input_*, number, select, script, automation, timer...), 3 anything `unavailable` or `unknown` (always last, unless the query asks for those states). A query that names a plumbing domain ("automations", "scripts", "helpers", "settings", "timers") lifts it to tier 0 for that query. Asking for "scenes" also lifts scripts, because many houses build their scenes as scripts ("Living Room: Day Scene"). `false` restores pure relevance order but keeps the unavailable demotion.
 
 **Hidden entities.** Entities with an entity category (config, diagnostic) or hidden in the registry are left out of Search and Ask AI results, before ranking and before the limit. Words like `diagnostic`, `config`, `hidden` or `all entities` in the query bring them back for that query; `include_hidden: true` brings them back always.
 
-**Ask AI needs a provider key** (OpenRouter, or an oMLX / OpenAI-compatible endpoint) configured in the integration; if the call
+**Ask AI needs a model** behind your Assist pipeline (see "AI model"); if the call
 fails the card shows "Could not reach Home Assistant" or the error inline. Both endpoints require HA authentication. Limits:
 256 KB body (413), JSON only (415), 10 requests per 10 s per user (429), unknown tools 400. Errors are JSON `{"error": "..."}`.
 The last mode is remembered per card in `sessionStorage` (keys prefixed `better-assist:`).
 
-## AI provider
+## AI model
 
-**What is discovered.** Loaded, enabled config entries of core AI integrations and their `conversation` subentries:
-`llama_cpp` (entry `base_url`, optional `api_key`; subentry `chat_model`), `open_router` (entry `api_key`, base
-`https://openrouter.ai/api/v1`; subentry `model`), `openai_conversation` (entry `api_key`, base `https://api.openai.com/v1`;
-subentry `chat_model`) and `ollama` (entry `url` -> `<url>/v1`; subentry `model`). Anthropic and Google are not
-OpenAI-compatible and are skipped. An endpoint is usable when its URL is valid http(s) and it has a key or is local
-(private/LAN/loopback host).
+The integration has no settings. On each request it takes your **preferred Assist pipeline** (Settings > Voice assistants), finds the
+config entry behind its conversation agent, and calls that model directly. A change to the pipeline applies to the next question.
 
-**Dropdown.** The plan and render provider selectors list, at form time: `Auto (best available)`, one entry per usable
-discovered model (for example `llama.cpp: Qwen3.6 35B A3B MLX 4bit (local)`, `OpenRouter: <model> (cloud)`), then the
-`Manual:` OpenRouter / oMLX / OpenAI-compatible options. A stored value that no longer exists is shown as
-`Unavailable: <value>` so the form still opens, and at call time it falls back to Auto. Plan/render model fields are now
-optional overrides: empty means use the discovered model.
+**Supported agents.** Conversation agents of `llama_cpp` (any OpenAI-compatible server at its URL), `open_router`,
+`openai_conversation` and `ollama` (through its `/v1` API). The entry must be loaded and have a key or a local (private/LAN/loopback)
+URL. The model's name comes from the agent; its own prompt and exposed-entities setting are not used for this call.
 
-**Selection policy (Auto, both roles).** Local sources with the largest parsed model size (`35b` beats `1.5b`), then other
-local sources, then cloud. Deterministic. With a 35B and a 1.5B llama.cpp model plus OpenRouter, both roles use the 35B.
+**Other agents**, including the built-in one: there is no direct call. Questions go to the agent as a normal Assist request and its reply
+is shown as text.
 
-**Fallbacks.** A manual provider with an empty API key is used as it is when its URL is local, and falls back to discovery otherwise; if nothing usable is found, the error is
-"No AI provider found: add an AI integration in Home Assistant (llama.cpp, OpenRouter, OpenAI, Ollama) or set a provider key
-in this integration's options." A 401/403 from a provider reads "provider rejected the API key (HTTP 401): set the key in the
-integration options or let Home Assistant discover one".
-
-**Privacy.** The discovered endpoint and key are used server-side only and are never sent to the browser. `GET
-/api/better_assist/providers` (authenticated) returns only source, title, model and local/usable flags for the effective plan
-and render choice and the discovered list, so the card can show "Using: llama.cpp / Qwen3.6-35B (local)".
+**Privacy.** The endpoint and key are used server-side only and are never sent to the browser. `GET /api/better_assist/providers`
+(authenticated) returns `{"ai": {"source", "title", "model", "local"}}`, or `{"ai": null}` when no model can be called directly.
 
 ## Card options
 
@@ -127,7 +115,7 @@ with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
 | `exclude_entities` | list | none | up to 200 | Never show these entities. |
 | `query` | string | none | max 80 chars | Search that runs on load. |
 | `suggestions` | list | lights on, unavailable, low battery, doors open, temperature | up to 6, max 80 chars each | Chips shown before you type, until you have recent queries (see `recent_queries`). |
-| `assist_agent` | string | none | `default`, or a `conversation.*` agent id | Lets **Ask** hand commands and questions to this conversation agent. `default` uses Home Assistant's preferred agent. See "Ask: Assist, Ask AI and search in one box". |
+| `assist_agent` | string | `default` with `mode: ask`, else none | `default`, or a `conversation.*` agent id | Where **Ask** sends commands and what the AI could not answer. `default` is your preferred Assist pipeline. See "Ask: Assist, Ask AI and search in one box". |
 | `show_events` | boolean | `true` for a chip, else `false` | | Show what automations send as `better_assist_show` events. See "Show things from automations". |
 | `ask_route` | string | `auto` | `auto`, `assist`, `ask` | Where Ask sends a request when `assist_agent` is set: classify each one (`auto`), or always Assist, or always Ask AI. |
 | `recent_queries` | integer | 6 | 0-12 | Remember this many recent queries (Search and Ask AI keep separate lists, in this browser) and show them as chips instead of the canned `suggestions`. Each chip has an x to forget it. A search counts once its results stay on screen for 1.5 s; an Ask counts when sent. `0` turns it off and always shows `suggestions`. |
@@ -157,8 +145,7 @@ Standard HA keys are accepted and ignored by the parser: `grid_options`, `layout
 `column_span`, `row_span`, `card_mod`, `card_type`. In a sections view the card defaults to full width and can be resized
 to any size.
 
-The integration's own options (provider, model, API keys) are not card options; they are set under
-Settings, Devices & services, Better-Assist. See "AI provider".
+The AI model is not a card option; it comes from your Assist pipeline. See "AI model".
 
 Invalid options throw a config error. A visual editor (`ha-form`) offers mode,
 domains, query, limit, title and height, with the pinned view, `pinned_entities` and the toggles under an expandable **Advanced** section, plus a **Domain cards** section (below the form) listing every domain in your HA with its entity count, the default card, a card-type override (written to `cards`) and a Reset button; overridden domains are marked and sorted first.
@@ -299,12 +286,12 @@ the chip and closes the results. Navigation only ever uses internal paths.
 
 ## Ask: Assist, Ask AI and search in one box
 
-Without `assist_agent`, **Ask** is Ask AI (the planner that builds cards), as before. Set it and Ask becomes one box that sends each
-request where it belongs; there is no extra button.
+**Ask** is one box that sends each request where it belongs; there is no extra button. A card in `mode: search` needs `assist_agent`
+for this; without it, its Ask toggle is only Ask AI.
 
 ```yaml
-assist_agent: conversation.home_assistant   # or: default (HA's preferred agent), or any conversation.* id
-ask_route: auto                             # auto (default) | assist | ask
+assist_agent: default   # your Assist pipeline (default), or any conversation.* id
+ask_route: auto         # auto (default) | assist | ask
 ```
 
 | You type | It goes to |
@@ -328,7 +315,7 @@ there is no override.
 - **Assist's reply** shows as text. Follow-ups reuse the conversation; the clear button starts a new one. Cards under it: for a command,
   the entities Assist acted on; for a question, only the entities its answer names ("which lights are on" shows those lights, not every
   light HA considered); none when the answer names none ("4", "yes").
-- **Assist cannot help** (it does not understand, the request fails, or 30 s pass): in `auto` the card first tries your own devices
+- **Assist cannot help** (it does not understand, the request fails, or 60 s pass): in `auto` the card first tries your own devices
   ("Assist had no answer, so this comes from your devices"), then Ask AI ("Assist had no answer, so Ask AI answered"). Ask AI itself
   falls back to an offline search when no provider is reachable. Pinned to Assist, the failure is shown with a plain search of what
   you typed. (HA's built-in agent only understands fixed sentence patterns and only entities exposed to it, so it misses many everyday
@@ -358,8 +345,8 @@ The router is a small text classifier that runs in the browser: no network and n
 
 In Ask, the mic button records a question and the answer is read aloud. Typed questions stay silent.
 
-- It uses your **preferred Assist pipeline** (Settings > Voice assistants): its speech-to-text and its text-to-speech. The pipeline's
-  conversation agent is not used; the text goes through Ask as if you typed it, so locks, alarms and garage doors still ask first.
+- It uses your **preferred Assist pipeline** (Settings > Voice assistants): its speech-to-text and its text-to-speech. In between,
+  the text goes through Ask as if you typed it, so locks, alarms and garage doors still ask first.
 - Recording ends when you stop talking, or when you tap the button again. Tap it while it speaks to stop.
 - The mic needs `https` (or `localhost`) and permission in the browser or app. Without `https` the button is not shown.
 - Nothing is recorded until you tap the button, and the microphone is released when the recording ends.

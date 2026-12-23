@@ -25,9 +25,8 @@ _NO_STORE = {"Cache-Control": "no-store"}
 class Backend:
     plan_llm: Llm
     render_llm: Llm
-    render_prompt: str
     limiter: RateLimiter
-    resolver: Resolver  # describes the effective provider for /providers
+    resolver: Resolver  # describes the model for /providers
 
 
 def _err(status: int, message: str) -> web.Response:
@@ -79,7 +78,7 @@ async def handle_render(request: web.Request, backend: Backend, user: str) -> we
         results = validate_results(body.get("results", []))
     except RenderInputError as e:
         return _err(400, str(e))
-    messages = build_render_messages(body["message"], results, backend.render_prompt)
+    messages = build_render_messages(body["message"], results)
     resp = web.StreamResponse(headers={"Content-Type": "text/plain; charset=utf-8", **_NO_STORE})
     await resp.prepare(request)
     try:
@@ -92,7 +91,7 @@ async def handle_render(request: web.Request, backend: Backend, user: str) -> we
 
 
 async def handle_providers(request: web.Request, backend: Backend, user: str) -> web.Response:
-    """Which providers are discovered and chosen; never includes keys or URLs."""
+    """Which model answers; never includes keys or URLs."""
     if not backend.limiter.allow(user):
         return _err(429, "rate limit exceeded")
     return web.json_response(backend.resolver.describe(), headers=_NO_STORE)

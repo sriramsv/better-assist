@@ -3,53 +3,14 @@
 from __future__ import annotations
 
 DOMAIN = "better_assist"
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 URL_BASE = "/better_assist"
 CARD_JS = "better-assist-card.js"
 
-LEGACY_MODELS = ("", "anthropic/claude-haiku-5.5", "Qwen3.6-35B-A3B-MLX-4bit")
 NO_PROVIDER_MSG = (
-    "No AI provider found: add an AI integration in Home Assistant (llama.cpp, OpenRouter, OpenAI, Ollama) "
-    "or set a provider key in this integration's options."
+    "The preferred Assist pipeline has no AI model Better-Assist can use: under Settings > Voice assistants, choose a "
+    "conversation agent from llama.cpp, OpenRouter, OpenAI or Ollama."
 )
-RENDER_PROMPTS = ("full", "compact")
-PLAN_THINKING = ("off", "on")
-
-CONF_PLAN_PROVIDER = "plan_provider"
-CONF_RENDER_PROVIDER = "render_provider"
-CONF_OPENROUTER_URL = "openrouter_base_url"
-CONF_OPENROUTER_KEY = "openrouter_api_key"
-CONF_OMLX_URL = "omlx_base_url"
-CONF_OMLX_KEY = "omlx_api_key"
-CONF_COMPAT_URL = "openai_compatible_base_url"
-CONF_COMPAT_KEY = "openai_compatible_api_key"
-CONF_PLAN_MODEL = "plan_model"
-CONF_RENDER_MODEL = "render_model"
-CONF_RENDER_PROMPT = "render_prompt"
-CONF_PLAN_THINKING = "plan_thinking"
-
-# manual provider: (url option, key option)
-MANUAL = {
-    "openrouter": (CONF_OPENROUTER_URL, CONF_OPENROUTER_KEY),
-    "omlx": (CONF_OMLX_URL, CONF_OMLX_KEY),
-    "openai_compatible": (CONF_COMPAT_URL, CONF_COMPAT_KEY),
-}
-ROLES = {"plan": (CONF_PLAN_PROVIDER, CONF_PLAN_MODEL), "render": (CONF_RENDER_PROVIDER, CONF_RENDER_MODEL)}
-
-DEFAULTS: dict[str, object] = {
-    CONF_PLAN_PROVIDER: "auto",
-    CONF_RENDER_PROVIDER: "auto",
-    CONF_OPENROUTER_URL: "https://openrouter.ai/api/v1",
-    CONF_OPENROUTER_KEY: "",
-    CONF_OMLX_URL: "http://localhost:8000/v1",
-    CONF_OMLX_KEY: "",
-    CONF_COMPAT_URL: "",
-    CONF_COMPAT_KEY: "",
-    CONF_PLAN_MODEL: "",
-    CONF_RENDER_MODEL: "",
-    CONF_RENDER_PROMPT: "full",
-    CONF_PLAN_THINKING: "off",
-}
 
 MAX_CALLS = 6
 MAX_BODY_BYTES = 256 * 1024

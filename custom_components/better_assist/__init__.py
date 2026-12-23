@@ -11,11 +11,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from . import const as c
-from .config_flow import RELOADS_ITSELF
 from .handlers import Backend
 from .ratelimit import RateLimiter
 from .resolve import LazyLlm, Resolver
-from .snapshots import entry_snapshots
+from .snapshots import pipeline_agent
 from .views import PlanView, ProvidersView, RenderView
 
 _LOGGER = logging.getLogger(__name__)
@@ -25,14 +24,12 @@ _FRONTEND_DIR = Path(__file__).parent / "frontend"
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-    cfg = {**c.DEFAULTS, **entry.data, **entry.options}
     session = async_get_clientsession(hass)
-    resolver = Resolver(cfg, lambda: entry_snapshots(hass))
+    resolver = Resolver(lambda: pipeline_agent(hass))
     domain_data = hass.data.setdefault(c.DOMAIN, {})
     domain_data["backend"] = Backend(
         LazyLlm(session, resolver, "plan"),
         LazyLlm(session, resolver, "render"),
-        cfg[c.CONF_RENDER_PROMPT],
         RateLimiter(c.RATE_LIMIT, c.RATE_WINDOW),
         resolver,
     )
@@ -47,13 +44,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         frontend.add_extra_js_url(hass, f"{c.URL_BASE}/{c.CARD_JS}?v={c.VERSION}")
     if not (_FRONTEND_DIR / c.CARD_JS).is_file():
         _LOGGER.warning("%s not found in %s; the card will not load until the frontend is built", c.CARD_JS, _FRONTEND_DIR)
-    if not RELOADS_ITSELF:
-        entry.async_on_unload(entry.add_update_listener(_options_updated))
     return True
-
-
-async def _options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:

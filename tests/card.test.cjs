@@ -12,6 +12,14 @@ const entity = (entity_id, state, friendly_name, more = {}) => ({ entity_id, sta
 const HOME = [entity("light.desk", "on", "Desk lamp"), entity("lock.front_door", "locked", "Front door")];
 const speech = (type, text) => ({ response: { response_type: type, speech: { plain: { speech: text } }, data: {} }, conversation_id: "c1" });
 
+// The pipeline's own agent: replies to a text the way assist_pipeline/run does.
+const pipelineReply = (log, reply) => async (send, { start_stage, input }) => {
+	assert.equal(start_stage, "intent");
+	log.assist.push(input.text);
+	for (const event of [{ type: "run-start", data: {} }, { type: "intent-end", data: { intent_output: reply } }, { type: "run-end" }]) setTimeout(() => send(event));
+	return () => {};
+};
+
 const showCards = (answer, entity_ids) => ({ tool: "show_cards", args: { answer, entity_ids } });
 
 async function until(check, what, ms = 4000) {
@@ -23,7 +31,8 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
-	const log = { assist: [], plan: [], sent: [], history: [] };
+	const log = { assist: [], agents: [], plan: [], sent: [], history: [] };
+	log.ask = pipelineReply(log, reply);
 	window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 	window.ResizeObserver = class {
 		constructor(callback) { this.callback = callback; }
@@ -43,8 +52,8 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		devices: {}, areas: { bedroom: { area_id: "bedroom", name: "Bedroom" } }, floors: {}, panels: {}, services: {}, language: "en", locale: { language: "en" },
 		themes: { darkMode: false }, user: { id: "u", name: "u" }, config: {}, localize: () => "",
 		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : []), callService: async () => ({}),
-		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], ...log.connection },
-		callApi: async (_m, _p, body) => (log.assist.push(body.text), reply),
+		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], subscribeMessage: log.ask, ...log.connection },
+		callApi: async (_m, _p, body) => (log.assist.push(body.text), log.agents.push(body.agent_id), reply),
 		fetchWithAuth: async (_u, init) => {
 			const body = JSON.parse(init.body);
 			log.sent.push(body), log.plan.push(body.message);
@@ -140,7 +149,23 @@ test("Enter on an empty search result asks Assist in search mode", async (t) => 
 	assert.equal(card.log.assist.length, 1);
 });
 
-test("without assist_agent nothing reaches Assist", async (t) => {
+test("Ask uses the pipeline's agent unless the card names one", async (t) => {
+	for (const [assist_agent, agents] of [[undefined, []], ["default", []], ["conversation.other", ["conversation.other"]]]) {
+		const card = await open(t, { config: { assist_agent }, reply: speech("action_done", "Done it") });
+		card.submit("turn off the zzqx");
+		await until(() => card.text().includes("Done it"), "the Assist answer");
+		assert.deepEqual([card.log.assist, card.log.agents], [["turn off the zzqx"], agents]);
+	}
+});
+
+test("a pipeline error is shown", async (t) => {
+	const subscribeMessage = async (send) => (setTimeout(() => send({ type: "error", data: { code: "intent-failed", message: "The agent is offline" } })), () => {});
+	const card = await open(t, { config: { ask_route: "assist" }, voice: (_w, log) => (log.connection = { subscribeMessage }) });
+	card.submit("turn off the zzqx");
+	await until(() => card.text().includes("The agent is offline"), "the error");
+});
+
+test("a search card without assist_agent sends nothing to Assist", async (t) => {
 	const card = await open(t, { config: { mode: "search", assist_agent: undefined } });
 	card.submit("zzqx");
 	await until(() => card.text().includes("Nothing matches"), "the empty result");
@@ -475,6 +500,7 @@ const voicePipeline = ({ heard = "is the front door locked", mic = async () => {
 	log.connection = {
 		socket: { send: (frame) => log.frames.push([...frame]) },
 		subscribeMessage: async (send, message) => {
+			if (message.start_stage === "intent") return log.ask(send, message);
 			log.runs.push(message);
 			const step = (type, data) => setTimeout(() => send({ type, data }), 10);
 			if (message.start_stage === "tts") {

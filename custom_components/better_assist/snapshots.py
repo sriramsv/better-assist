@@ -1,36 +1,26 @@
-"""Glue: snapshot other AI integrations' config entries for discover() (needs homeassistant)."""
+"""Glue: the conversation agent of the preferred Assist pipeline, for discover() (needs homeassistant)."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from homeassistant.components.assist_pipeline import PipelineNotFound, async_get_pipeline
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 
-from .discover import _SOURCE_NAMES
 
-
-def entry_snapshots(hass: HomeAssistant) -> list[dict[str, Any]]:
-    out: list[dict[str, Any]] = []
-    for domain in _SOURCE_NAMES:
-        for entry in hass.config_entries.async_entries(domain):
-            out.append(
-                {
-                    "domain": domain,
-                    "entry_id": entry.entry_id,
-                    "title": entry.title,
-                    "data": dict(entry.data),
-                    "loaded": entry.state is ConfigEntryState.LOADED,
-                    "disabled": entry.disabled_by is not None,
-                    "subentries": [
-                        {
-                            "subentry_id": sid,
-                            "title": sub.title,
-                            "subentry_type": sub.subentry_type,
-                            "data": dict(sub.data),
-                        }
-                        for sid, sub in getattr(entry, "subentries", {}).items()
-                    ],
-                }
-            )
-    return out
+def pipeline_agent(hass: HomeAssistant) -> dict[str, Any] | None:
+    """None for the built-in agent and for agents without a loaded config entry."""
+    try:
+        engine = async_get_pipeline(hass).conversation_engine
+    except PipelineNotFound:
+        return None
+    entity = er.async_get(hass).async_get(engine)
+    if entity is None or entity.config_entry_id is None or entity.config_subentry_id is None:
+        return None
+    entry = hass.config_entries.async_get_entry(entity.config_entry_id)
+    sub = entry.subentries.get(entity.config_subentry_id) if entry else None
+    if entry is None or sub is None or entry.state is not ConfigEntryState.LOADED:
+        return None
+    return {"domain": entry.domain, "title": sub.title, "data": entry.data, "options": sub.data}

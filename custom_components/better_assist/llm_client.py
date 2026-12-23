@@ -10,7 +10,7 @@ import codecs
 import json
 import logging
 from collections.abc import AsyncIterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any, Protocol
 
 import aiohttp
@@ -30,7 +30,6 @@ class Endpoint:
     base_url: str
     api_key: str
     model: str
-    secrets: Sequence[str] = field(default_factory=tuple)
     extra_body: Mapping[str, Any] | None = None  # merged into the chat/completions body (e.g. chat_template_kwargs)
     local: bool = False
 
@@ -60,7 +59,7 @@ class HttpLlm:
         self._ep = endpoint
         # Endpoint keys whose provider answered 400/422 to extra_body; shared so the choice outlives this object.
         self._rejected = rejected_extra if rejected_extra is not None else set()
-        self._secrets = [endpoint.api_key, *endpoint.secrets]
+        self._secrets = [endpoint.api_key]
 
     def _headers(self) -> dict[str, str]:
         h = {"content-type": "application/json"}
@@ -118,8 +117,8 @@ class HttpLlm:
             _LOGGER.warning("LLM responded %s: %s", res.status, detail)
             if res.status in (401, 403):
                 raise LlmError(
-                    f"provider rejected the API key (HTTP {res.status}): set the key in the integration options "
-                    "or let Home Assistant discover one",
+                    f"provider rejected the API key (HTTP {res.status}): check the key of the AI "
+                    "integration your Assist pipeline uses",
                     res.status,
                 )
             # The upstream body (scrubbed, short) is what makes a 400/404/507 diagnosable from the card,

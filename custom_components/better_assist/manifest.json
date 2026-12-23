@@ -4,11 +4,11 @@
   "codeowners": [],
   "after_dependencies": ["llama_cpp", "open_router", "openai_conversation", "ollama"],
   "config_flow": true,
-  "dependencies": ["http", "frontend"],
+  "dependencies": ["http", "frontend", "assist_pipeline"],
   "documentation": "https://github.com/sriramsv/better-assist",
   "integration_type": "service",
   "iot_class": "cloud_polling",
   "issue_tracker": "https://github.com/sriramsv/better-assist/issues",
   "requirements": [],
-  "version": "0.2.0"
+  "version": "0.3.0"
 }
