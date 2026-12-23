@@ -15,6 +15,8 @@ Ask your home a question and get the answer with real Home Assistant cards. Bett
 | `when did the garage last open` | The answer from Home Assistant's history |
 | `calendar today`, `power last 24h` | A calendar or a graph |
 
+**Voice:** tap the mic in Ask and speak. Your Assist pipeline turns speech into text and reads the answer aloud.
+
 Automations can show messages and cards on it too, with the `better_assist_show` event.
 
 | Ask about a device | Control what you find |

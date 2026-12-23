@@ -9823,6 +9823,10 @@ function Yt(e, t = () => !0, n = () => !1) {
 				significant_changes_only: !1
 			});
 		},
+		voice: {
+			listen: (t) => voiceListen(e(), t),
+			speak: (t) => voiceSpeak(e(), t)
+		},
 		subscribeShow: (t) => {
 			let n = e()?.connection;
 			if (!n) return () => void 0;
@@ -37179,6 +37183,169 @@ function UN(e) {
 		...a
 	} : null;
 }
+// src/voice/icons.ts
+var MicIcon = Vu(/* @__PURE__ */ (0, B.jsx)("path", { d: "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3m5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92z" }), "Mic"), StopIcon = Vu(/* @__PURE__ */ (0, B.jsx)("path", { d: "M6 6h12v12H6z" }), "Stop");
+// src/voice/pipeline.ts
+// Speech goes through Home Assistant's preferred Assist pipeline: its speech-to-text for the question, its text-to-speech for the answer.
+var voiceContext, RECORDER = `registerProcessor("better-assist-recorder", class extends AudioWorkletProcessor {
+	process([[input]]) {
+		if (input) this.port.postMessage(Int16Array.from(input, (v) => Math.max(-1, Math.min(1, v)) * 32767));
+		return true;
+	}
+})`, MIC_ERRORS = {
+	NotAllowedError: "The microphone is blocked. Allow it for Home Assistant in your browser or app settings.",
+	NotFoundError: "No microphone was found.",
+	NotReadableError: "The microphone is in use by another app."
+}, voiceSupported = () => window.isSecureContext === !0 && !!navigator.mediaDevices?.getUserMedia && "AudioWorkletNode" in window;
+// One context for recording and playing. Call it from the tap itself: browsers only let audio start from a tap.
+function audioContext() {
+	return (!voiceContext || voiceContext.state === "closed") && (voiceContext = new AudioContext()), voiceContext.resume(), voiceContext;
+}
+// Runs one stage of the pipeline. Calls onEvent until the run ends; cancel() drops the rest.
+function pipelineRun(e, t, n, r) {
+	if (!e?.connection?.subscribeMessage) return r(Error("Voice is not available in this Home Assistant")), () => void 0;
+	let i = !1, a, o = () => {
+		i || (i = !0, a?.());
+	};
+	return e.connection.subscribeMessage((e) => {
+		i || (n(e), e.type === "error" ? (o(), r(Error(e.data?.message || "The voice assistant failed"))) : e.type === "run-end" && o());
+	}, {
+		type: "assist_pipeline/run",
+		timeout: 60,
+		...t
+	}).then((e) => {
+		a = e, i && e();
+	}, (e) => {
+		i || (i = !0, r(Error(e?.message || "Could not start the voice assistant")));
+	}), o;
+}
+// Records until the pipeline hears silence or stop() is called, then calls onText once, or onError.
+function voiceListen(e, { onText: t, onHeard: n, onError: r }) {
+	let i = audioContext(), a = [], o = null, s = !1, c = !1, l, u, d, f = () => void 0, p = (t) => {
+		let n = new Uint8Array(1 + t.byteLength);
+		n[0] = o, n.set(new Uint8Array(t.buffer, t.byteOffset, t.byteLength), 1), e.connection.socket?.send(n);
+	}, m = () => {
+		l?.getTracks().forEach((e) => e.stop()), u?.disconnect(), d && (d.port.onmessage = null);
+	}, h = () => {
+		if (!d) return c || (g(), r(""));
+		s || c || (s = !0, m(), o !== null && a === null && p(new Int16Array()), n());
+	}, g = () => {
+		c = !0, m(), f();
+	}, v = (e) => {
+		c || (g(), r(MIC_ERRORS[e?.name] ?? (e?.message || "Voice failed")));
+	};
+	return (async () => {
+		if (l = await navigator.mediaDevices.getUserMedia({ audio: !0 }), c) return m();
+		let n = URL.createObjectURL(new Blob([RECORDER], { type: "text/javascript" }));
+		try {
+			i.betterAssist ??= i.audioWorklet.addModule(n), await i.betterAssist;
+		} catch (e) {
+			throw i.betterAssist = void 0, e;
+		} finally {
+			URL.revokeObjectURL(n);
+		}
+		if (c) return m();
+		u = i.createMediaStreamSource(l), d = new AudioWorkletNode(i, "better-assist-recorder"), d.port.onmessage = ({ data: e }) => {
+			a ? a.push(e) : p(e);
+		}, u.connect(d), f = pipelineRun(e, {
+			start_stage: "stt",
+			end_stage: "stt",
+			input: { sample_rate: i.sampleRate }
+		}, (e) => {
+			if (e.type === "run-start") o = e.data.runner_data.stt_binary_handler_id;
+			else if (e.type === "stt-start" && a) {
+				let e = a;
+				a = null, e.forEach(p), s && p(new Int16Array());
+			} else if (e.type === "stt-vad-end") o = null, h();
+			else if (e.type === "stt-end") {
+				let n = e.data.stt_output.text.trim();
+				o = null, h(), n ? c || (c = !0, t(n)) : v(Error("I did not hear anything."));
+			} else e.type === "run-end" && v(Error("I did not hear anything."));
+		}, v);
+	})().catch(v), {
+		stop: h,
+		cancel: g
+	};
+}
+// Says a text with the pipeline's voice. Returns stop().
+function voiceSpeak(e, { text: t, onEnd: n }) {
+	let r = audioContext(), i = !1, a, l = !1, o = () => {
+		i || (i = !0, n());
+	}, s = pipelineRun(e, {
+		start_stage: "tts",
+		end_stage: "tts",
+		input: { text: t.slice(0, 600) }
+	}, async (t) => {
+		if (t.type === "run-end" && !l) o();
+		if (t.type === "tts-end") try {
+			l = !0;
+			let n = t.data.tts_output.url, s = await fetch(e.hassUrl ? e.hassUrl(n) : n);
+			if (!s.ok) throw Error(`speech ${s.status}`);
+			let c = await r.decodeAudioData(await s.arrayBuffer());
+			if (i) return;
+			a = r.createBufferSource(), a.buffer = c, a.connect(r.destination), a.onended = o, a.start();
+		} catch {
+			o();
+		}
+	}, o);
+	return () => {
+		i || (i = !0, s(), a?.stop());
+	};
+}
+// src/components/useVoice.ts
+// phase: idle, listening (recording), thinking (turning speech into text) or speaking.
+function useVoice(e, t) {
+	let [n, r] = (0, _.useState)({
+		phase: "idle",
+		error: ""
+	}), i = (0, _.useRef)(null), a = (0, _.useRef)(t);
+	a.current = t;
+	let o = (0, _.useCallback)(() => {
+		i.current?.cancel(), i.current = null, r((e) => e.phase === "idle" && !e.error ? e : {
+			phase: "idle",
+			error: ""
+		});
+	}, []), s = (e, t = "") => r({
+		phase: e,
+		error: t
+	});
+	return (0, _.useEffect)(() => () => i.current?.cancel(), []), {
+		...n,
+		cancel: o,
+		listen: (0, _.useCallback)(() => {
+			i.current?.cancel(), s("listening"), i.current = e.voice.listen({
+				onText: (e) => {
+					i.current = null, s("idle"), a.current(e);
+				},
+				onHeard: () => s("thinking"),
+				onError: (e) => {
+					i.current = null, s("idle", e);
+				}
+			});
+		}, [e]),
+		stop: (0, _.useCallback)(() => i.current?.stop?.(), []),
+		speak: (0, _.useCallback)((t) => {
+			i.current?.cancel(), s("speaking"), i.current = { cancel: e.voice.speak({
+				text: t,
+				onEnd: () => {
+					i.current = null, s("idle");
+				}
+			}) };
+		}, [e])
+	};
+}
+// What to say for a finished request, or "" while it is still working.
+function spokenAnswer({ text: e, routed: t, chat: n, assist: r, hits: i, places: a }) {
+	if (a > 0) return "Here is where you can go.";
+	let o = (e) => e === 0 ? "I found nothing for that." : `I found ${e} ${e === 1 ? "match" : "matches"}.`, s = () => n.streaming || n.prompt !== e ? "" : n.answer || (n.error ? "Sorry, that did not work." : o(n.total));
+	if (!t) return s();
+	if (t.text !== e) return "";
+	if (t.route === "status") return t.status && !t.status.waiting ? t.status.sentences.join(". ") : "";
+	if (t.route === "search") return i ? i.hits.length === 1 ? BP(i.hits[0].entity) : o(i.total) : "";
+	if (t.route === "ask") return s();
+	if (r.text !== e) return "";
+	return r.phase === "confirm" ? "Please confirm that on the screen." : r.phase === "done" ? r.result?.speech || (r.error ? "Sorry, that did not work." : "Done.") : "";
+}
 // src/components/useAssist.ts
 var WN = {
 	phase: "idle",
@@ -38321,6 +38488,16 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 			ee(!1), S?.fold(!1);
 		}
 	}), { pushed: ue } = le, de = (0, _.useSyncExternalStore)(e.subscribe, e.snapshot, e.snapshot), fe = (0, _.useRef)(null), R = (0, _.useRef)(null), z = (0, _.useRef)(null), pe = (0, _.useRef)(!1), me = (0, _.useId)(), he = Au(fe), ge = T ? k : D, _e = ue !== null || ce !== null || I.output !== "" || I.answer !== "" || I.streaming || I.error !== null || ne.length > 0, ve = ge.trim() !== "", live = T && ve && ge.trim() !== sent, asking = T && !live;
+	let ask = (0, _.useRef)(null), [spoken, setSpoken] = (0, _.useState)(""), voice = useVoice(x, (e) => {
+		setSpoken(e.trim()), ask.current(e);
+	}), mic = T && x.voice !== void 0 && voiceSupported(), quiet = voice.cancel;
+	(0, _.useEffect)(() => {
+		(C || !T) && (quiet(), setSpoken(""));
+	}, [
+		C,
+		T,
+		quiet
+	]);
 	(0, _.useEffect)(() => {
 		if (ge === j) return;
 		let e = setTimeout(() => {
@@ -38380,18 +38557,22 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 	}, [C]), YP(w && F && !C, fe, z, we);
 	let Te = (e) => {
 		O(e), M(e), P(0), w && ee(e.trim() !== "");
+	}, silence = () => {
+		setSpoken(""), quiet();
 	}, Ee = async (e) => {
 		let t = e.trim();
 		if (!t || I.streaming) return;
 		A(e), setSent(t), P(0), ae.add(t);
 		let n = Nt(t, L.length > 0 || !x.navTargets ? L : await x.navTargets().catch(() => []));
 		n.explicit && n.matches.length > 0 ? (I.clear(), re(n.matches), ee(!0)) : (re([]), E ? se.run(t) : I.send(t), ee(!0));
-	}, De = () => {
-		le.dismiss(), T ? (A(""), setSent(""), re([]), I.clear(), se.clear()) : Te("");
+	};
+	ask.current = Ee;
+	let De = () => {
+		silence(), le.dismiss(), T ? (A(""), setSent(""), re([]), I.clear(), se.clear()) : Te("");
 	}, Oe = (e) => {
-		e.preventDefault(), le.dismiss(), T ? Ee(k) : E && D.trim() && !gt(D) && Nt(D, L).matches.length === 0 ? (n("ask"), Ee(D)) : Te(D);
+		e.preventDefault(), silence(), le.dismiss(), T ? Ee(k) : E && D.trim() && !gt(D) && Nt(D, L).matches.length === 0 ? (n("ask"), Ee(D)) : Te(D);
 	}, ke = (e) => {
-		le.dismiss(), T ? (A(e), w && ee(!0)) : (O(e), w && ee(e.trim() !== ""));
+		silence(), le.dismiss(), T ? (A(e), w && ee(!0)) : (O(e), w && ee(e.trim() !== ""));
 	}, Ae = () => {
 		w && !pe.current && !C && ee(!0);
 	}, je = (e) => {
@@ -38458,7 +38639,9 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		onForget: Fe.forget,
 		nav: ne,
 		onNavigate: xe,
-		onPick: (e) => void Ee(e),
+		onPick: (e) => {
+			silence(), Ee(e);
+		},
 		showHeadings: f,
 		controlFirst: p,
 		columns: h,
@@ -38491,7 +38674,27 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		s,
 		N,
 		p
-	]), He = ce === null || !E ? ze : /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [ce.route === "assist" ? Be : ce.route === "status" && ce.status ? /* @__PURE__ */ (0, B.jsx)(kP, {
+	]), say = spoken ? spokenAnswer({
+		text: spoken,
+		routed: ce,
+		chat: I,
+		assist: oe.state,
+		hits: Ve,
+		places: ne.length
+	}) : "", speak = voice.speak, confirming = oe.state.phase === "confirm";
+	// A short wait, because a request without an answer can still move on from Ask AI to Assist or back.
+	(0, _.useEffect)(() => {
+		if (!say) return;
+		let e = setTimeout(() => {
+			speak(say), confirming || setSpoken("");
+		}, 250);
+		return () => clearTimeout(e);
+	}, [
+		say,
+		speak,
+		confirming
+	]);
+	let He = ce === null || !E ? ze : /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [ce.route === "assist" ? Be : ce.route === "status" && ce.status ? /* @__PURE__ */ (0, B.jsx)(kP, {
 		answer: ce.status,
 		host: x,
 		columns: h
@@ -38517,7 +38720,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		onNavigate: xe
 	}) : null) ?? (asking ? He : Re), We = d != null && d !== !1, Ge = !w && (We ? asking || ue !== null ? _e : j.trim() !== "" : !0);
 	return /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [
-		/* @__PURE__ */ (0, B.jsx)(yu, {
+		/* @__PURE__ */ (0, B.jsxs)(yu, {
 			ref: fe,
 			component: "form",
 			role: "search",
@@ -38527,11 +38730,11 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 				p: 1.5,
 				pb: w || We ? 1.5 : 1
 			},
-			children: /* @__PURE__ */ (0, B.jsx)(Fh, {
+			children: [/* @__PURE__ */ (0, B.jsx)(Fh, {
 				fullWidth: !0,
 				size: "small",
 				autoFocus: !w && !T && S === null,
-				placeholder: T ? E ? "Ask anything..." : "Ask for a dashboard..." : "Search your entities...",
+				placeholder: voice.phase === "listening" ? "Listening..." : voice.phase === "thinking" ? "Getting your words..." : T ? E ? "Ask anything..." : "Ask for a dashboard..." : "Search your entities...",
 				value: ge,
 				inputRef: R,
 				sx: QP,
@@ -38574,6 +38777,17 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 									onClick: De,
 									children: /* @__PURE__ */ (0, B.jsx)(Ih, { fontSize: "small" })
 								}) : null,
+								mic ? /* @__PURE__ */ (0, B.jsx)(of, {
+									size: "small",
+									color: voice.phase === "idle" ? "default" : "primary",
+									disabled: voice.phase === "thinking",
+									"aria-label": voice.phase === "listening" ? "Stop listening" : voice.phase === "speaking" ? "Stop speaking" : "Speak",
+									"data-voice": voice.phase,
+									onClick: () => {
+										voice.phase === "listening" ? voice.stop() : voice.phase === "speaking" ? silence() : (De(), voice.listen());
+									},
+									children: voice.phase === "listening" || voice.phase === "speaking" ? /* @__PURE__ */ (0, B.jsx)(StopIcon, { fontSize: "small" }) : /* @__PURE__ */ (0, B.jsx)(MicIcon, { fontSize: "small" })
+								}) : null,
 								T ? /* @__PURE__ */ (0, B.jsx)(of, {
 									size: "small",
 									type: "submit",
@@ -38591,7 +38805,16 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 						})
 					}
 				}
-			})
+			}), voice.error ? /* @__PURE__ */ (0, B.jsx)(Ou, {
+				variant: "caption",
+				color: "error",
+				role: "alert",
+				sx: {
+					display: "block",
+					mt: .5
+				},
+				children: voice.error
+			}) : null]
 		}),
 		w ? /* @__PURE__ */ (0, B.jsx)(iM, {
 			open: F && !C,

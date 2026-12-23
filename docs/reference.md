@@ -354,6 +354,16 @@ there is no override.
 
 The router is a small text classifier that runs in the browser: no network and no model call. It is at least 80% sure about most requests; anything below that is treated as a question for Ask AI, unless it names one device. Its training phrases are in English and were written for one home, so expect misses.
 
+## Voice
+
+In Ask, the mic button records a question and the answer is read aloud. Typed questions stay silent.
+
+- It uses your **preferred Assist pipeline** (Settings > Voice assistants): its speech-to-text and its text-to-speech. The pipeline's
+  conversation agent is not used; the text goes through Ask as if you typed it, so locks, alarms and garage doors still ask first.
+- Recording ends when you stop talking, or when you tap the button again. Tap it while it speaks to stop.
+- The mic needs `https` (or `localhost`) and permission in the browser or app. Without `https` the button is not shown.
+- Nothing is recorded until you tap the button, and the microphone is released when the recording ends.
+
 ## Show things from automations
 
 An automation (or a script, or Developer Tools) can put something on the card by firing the `better_assist_show` event. The card

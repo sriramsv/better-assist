@@ -19,7 +19,7 @@ async function until(check, what, ms = 4000) {
 	assert.fail(`timed out waiting for ${what}`);
 }
 
-async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, degraded = false, thinking } = {}) {
+async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, degraded = false, thinking, voice } = {}) {
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
@@ -33,6 +33,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 	};
 	if (native) window.loadCardHelpers = async () => ({ createCardElement: () => window.document.createElement("div") });
 	Object.assign(window, { fetch: async () => assert.fail("unexpected fetch"), TextDecoder, TextEncoder, Response, structuredClone });
+	voice?.(window, log);
 	window.eval(BUNDLE);
 	const card = window.document.createElement("better-assist-card");
 	card.setConfig({ type: "custom:better-assist-card", mode: "ask", assist_agent: "default", ...config });
@@ -42,7 +43,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		devices: {}, areas: { bedroom: { area_id: "bedroom", name: "Bedroom" } }, floors: {}, panels: {}, services: {}, language: "en", locale: { language: "en" },
 		themes: { darkMode: false }, user: { id: "u", name: "u" }, config: {}, localize: () => "",
 		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : []), callService: async () => ({}),
-		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [] },
+		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], ...log.connection },
 		callApi: async (_m, _p, body) => (log.assist.push(body.text), reply),
 		fetchWithAuth: async (_u, init) => {
 			const body = JSON.parse(init.body);
@@ -65,7 +66,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		},
 		route: () => root().querySelector("[data-route]")?.getAttribute("data-route"),
 		click: (selector) => root().querySelector(selector).click(),
-		has: (selector) => root().querySelector(`#app ${selector}`) !== null,
+		has: (selector, inApp = true) => root().querySelector(inApp ? `#app ${selector}` : selector) !== null,
 		columns: () => root().querySelector("[data-columns]")?.getAttribute("data-columns"),
 		clickText: (label) => [...root().querySelectorAll("button")].find((b) => b.textContent === label).click(),
 		type(value) {
@@ -451,4 +452,112 @@ test("when the AI is not available a question goes to Assist and a search shows 
 	await until(() => card.text().includes("showing search results"), "the search results");
 	assert.match(card.cards(), /Bedroom shelf/);
 	assert.deepEqual([card.log.plan.length, card.log.assist.length], [2, 1]);
+});
+
+// A microphone, speaker and Assist pipeline that hear `heard` and record what is said.
+const voicePipeline = ({ heard = "is the front door locked", mic = async () => {}, silence = true } = {}) => (window, log) => {
+	Object.assign(log, { frames: [], runs: [], said: [], played: 0, micOff: 0 });
+	const node = () => ({ connect() {}, disconnect() {}, port: {} });
+	window.isSecureContext = true;
+	window.URL.createObjectURL = () => "blob:x";
+	window.URL.revokeObjectURL = () => {};
+	Object.defineProperty(window.navigator, "mediaDevices", { value: { getUserMedia: async () => (await mic(), { getTracks: () => [{ stop: () => log.micOff++ }] }) } });
+	window.AudioWorkletNode = class { constructor() { Object.assign(this, node()); log.recorder = this; } };
+	window.AudioContext = class {
+		sampleRate = 48000;
+		audioWorklet = { addModule: async () => {} };
+		resume() {}
+		createMediaStreamSource() { return node(); }
+		async decodeAudioData() { return {}; }
+		createBufferSource() { const s = { ...node(), start: () => { log.played++; log.endSpeech = () => s.onended(); }, stop: () => log.stopped = true }; return s; }
+	};
+	window.fetch = async (url) => (assert.equal(url, "/api/tts_proxy/a.mp3"), new Response(new Uint8Array(4)));
+	log.connection = {
+		socket: { send: (frame) => log.frames.push([...frame]) },
+		subscribeMessage: async (send, message) => {
+			log.runs.push(message);
+			const step = (type, data) => setTimeout(() => send({ type, data }), 10);
+			if (message.start_stage === "tts") {
+				log.said.push(message.input.text);
+				step("tts-end", { tts_output: { url: "/api/tts_proxy/a.mp3" } }), step("run-end");
+				return () => {};
+			}
+			log.recorder.port.onmessage({ data: new Int16Array([1, 2]) }); // spoken before the pipeline is ready
+			step("run-start", { runner_data: { stt_binary_handler_id: 7 } }), step("stt-start");
+			log.finish = () => (step("stt-end", { stt_output: { text: heard } }), step("run-end"));
+			if (silence) setTimeout(() => (step("stt-vad-end"), log.finish()), 60);
+			return () => {};
+		},
+	};
+};
+
+test("voice: a spoken question is answered on the card and out loud, a typed one is silent", async (t) => {
+	const card = await open(t, { voice: voicePipeline() });
+	card.click("[data-voice]");
+	await until(() => card.log.played === 1, "the spoken answer");
+	assert.deepEqual(card.log.said, ["Yes, Front door is locked"]);
+	assert.match(card.text(), /Yes, Front door is locked/);
+	assert.deepEqual(card.log.frames[0], [7, 1, 0, 2, 0]);
+	assert.equal(card.log.micOff, 1);
+	assert.deepEqual([card.log.runs[0].start_stage, card.log.runs[0].end_stage, card.log.runs[0].input.sample_rate], ["stt", "stt", 48000]);
+	assert.ok(card.has("[data-voice=speaking]", false));
+	card.log.endSpeech();
+	await until(() => card.has("[data-voice=idle]", false), "silence");
+	card.submit("desk lamp");
+	await until(() => card.route() === "search", "the search");
+	await new Promise((r) => setTimeout(r, 400));
+	assert.equal(card.log.said.length, 1);
+});
+
+test("voice: a tap ends the recording, and a tap while it speaks stops it", async (t) => {
+	const card = await open(t, { voice: voicePipeline({ heard: "Desk lamp.", silence: false }) });
+	card.click("[data-voice]");
+	await until(() => card.log.frames.length === 1, "the first sound");
+	card.click("[data-voice=listening]");
+	assert.deepEqual(card.log.frames.at(-1), [7]);
+	card.log.finish();
+	await until(() => card.log.played === 1, "the spoken answer");
+	assert.deepEqual(card.log.said, ["Desk lamp is on"]);
+	card.click("[data-voice=speaking]");
+	assert.ok(card.log.stopped);
+	await until(() => card.has("[data-voice=idle]", false), "silence");
+});
+
+test("voice: an Assist reply and an AI answer are spoken once, after the final answer is known", async (t) => {
+	const spoken = async (heard, options) => {
+		const card = await open(t, { ...options, voice: voicePipeline({ heard }) });
+		card.click("[data-voice]");
+		await until(() => card.log.played > 0, "the spoken answer");
+		await new Promise((r) => setTimeout(r, 400));
+		return card.log.said;
+	};
+	assert.deepEqual(await spoken("turn on the desk lamp", { reply: speech("action_done", "Turned on the lamp") }), ["Turned on the lamp"]);
+	assert.deepEqual(await spoken("which lights are on", { calls: [showCards("One light is on.", ["light.desk"])] }), ["One light is on."]);
+	assert.deepEqual(await spoken("which lights are on", { degraded: true }), ["It is a fine day"]);
+	assert.deepEqual(await spoken("unlock the front door"), ["Please confirm that on the screen."]);
+});
+
+test("voice: problems are shown, and nothing is asked", async (t) => {
+	for (const [options, message] of [
+		[{ mic: async () => { throw Object.assign(new Error("denied"), { name: "NotAllowedError" }); } }, "The microphone is blocked"],
+		[{ heard: " " }, "I did not hear anything"],
+	]) {
+		const card = await open(t, { voice: voicePipeline(options) });
+		card.click("[data-voice]");
+		await until(() => card.text().includes(message), message);
+		assert.ok(card.has("[data-voice=idle]", false));
+		assert.deepEqual([card.log.assist.length, card.log.plan.length, card.log.said.length], [0, 0, 0]);
+	}
+});
+
+test("voice: stopping before the microphone is allowed, and no button without a secure page", async (t) => {
+	let allow;
+	const card = await open(t, { voice: voicePipeline({ mic: () => new Promise((r) => (allow = r)) }) });
+	card.click("[data-voice]");
+	await until(() => card.has("[data-voice=listening]", false), "listening");
+	card.click("[data-voice=listening]");
+	allow();
+	await until(() => card.log.micOff === 1 && card.has("[data-voice=idle]", false), "the microphone to turn off");
+	assert.equal(card.log.runs.length, 0);
+	assert.ok(!(await open(t)).has("[data-voice]", false));
 });
