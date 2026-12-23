@@ -9,7 +9,7 @@ const { join } = require("node:path");
 const { JSDOM } = require("jsdom");
 
 const { entities, running, cases } = JSON.parse(readFileSync(join(__dirname, "golden.local.json"), "utf8"));
-const card = process.argv[2] ?? join(__dirname, "../src/better-assist-card.js");
+const card = process.argv[2] ?? join(__dirname, "../src/dynamic-assist-card.js");
 const { window } = new JSDOM("", { url: "http://ha.test/", runScripts: "outside-only" });
 window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 window.ResizeObserver = class {};
@@ -71,7 +71,7 @@ async function askModel() {
 	const worker = async () => {
 		for (let c; (c = queue.shift()); ) {
 			const start = performance.now();
-			const res = await fetch(`${process.env.HA_URL}/api/better_assist/plan`, {
+			const res = await fetch(`${process.env.HA_URL}/api/dynamic_assist/plan`, {
 				method: "POST",
 				headers: { "content-type": "application/json", authorization: `Bearer ${process.env.HA_TOKEN}` },
 				body: JSON.stringify({ message: c.query, devices: c.devices, now: new Date().toString() }),

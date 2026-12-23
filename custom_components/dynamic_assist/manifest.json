@@ -1,14 +1,14 @@
 {
-  "domain": "better_assist",
-  "name": "Better-Assist",
+  "domain": "dynamic_assist",
+  "name": "Dynamic Assist",
   "codeowners": [],
   "after_dependencies": ["llama_cpp", "open_router", "openai_conversation", "ollama"],
   "config_flow": true,
   "dependencies": ["http", "frontend", "assist_pipeline"],
-  "documentation": "https://github.com/sriramsv/better-assist",
+  "documentation": "https://github.com/sriramsv/dynamic-assist",
   "integration_type": "service",
   "iot_class": "cloud_polling",
-  "issue_tracker": "https://github.com/sriramsv/better-assist/issues",
+  "issue_tracker": "https://github.com/sriramsv/dynamic-assist/issues",
   "requirements": [],
   "version": "0.4.0"
 }

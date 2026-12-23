@@ -6,7 +6,7 @@ const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const { JSDOM } = require("jsdom");
 
-const BUNDLE = readFileSync(join(__dirname, "../custom_components/better_assist/frontend/better-assist-card.js"), "utf8");
+const BUNDLE = readFileSync(join(__dirname, "../custom_components/dynamic_assist/frontend/dynamic-assist-card.js"), "utf8");
 const UNKNOWN = "Sorry, I could not understand that";
 const entity = (entity_id, state, friendly_name, more = {}) => ({ entity_id, state, attributes: { friendly_name, ...more }, last_changed: "", last_updated: "", context: {} });
 const HOME = [entity("light.desk", "on", "Desk lamp"), entity("lock.front_door", "locked", "Front door")];
@@ -45,14 +45,14 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 	Object.assign(window, { fetch: async () => assert.fail("unexpected fetch"), TextDecoder, TextEncoder, Response, structuredClone });
 	voice?.(window, log);
 	window.eval(BUNDLE);
-	const card = window.document.createElement("better-assist-card");
-	card.setConfig({ type: "custom:better-assist-card", mode: "ask", assist_agent: "default", ...config });
+	const card = window.document.createElement("dynamic-assist-card");
+	card.setConfig({ type: "custom:dynamic-assist-card", mode: "ask", assist_agent: "default", ...config });
 	card.hass = {
 		states: Object.fromEntries(states.map((e) => [e.entity_id, e])),
 		entities: Object.fromEntries(states.map(({ entity_id }) => [entity_id, { entity_id, area_id: entity_id.includes("bedroom") ? "bedroom" : null }])),
 		devices: {}, areas: { bedroom: { area_id: "bedroom", name: "Bedroom" } }, floors: {}, panels: {}, services: {}, language: "en", locale: { language: "en" },
 		themes: { darkMode: false }, user: { id: "u", name: "u" }, config: {}, localize: () => "",
-		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : msg.type === "better_assist/pipeline" ? { pipeline } : []), callService: async () => ({}),
+		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : msg.type === "dynamic_assist/pipeline" ? { pipeline } : []), callService: async () => ({}),
 		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], subscribeMessage: log.ask, ...log.connection },
 		callApi: async (_m, _p, body) => (log.assist.push(body.text), log.agents.push(body.agent_id), reply),
 		fetchWithAuth: async (_u, init) => {

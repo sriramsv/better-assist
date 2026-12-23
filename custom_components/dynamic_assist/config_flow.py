@@ -16,23 +16,23 @@ def _schema(current: str = PREFERRED) -> vol.Schema:
     return vol.Schema({vol.Required(CONF_PIPELINE, default=current): selector.AssistPipelineSelector()})
 
 
-class BetterAssistFlow(config_entries.ConfigFlow, domain=DOMAIN):
+class DynamicAssistFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         if self._async_current_entries():
             return self.async_abort(reason="single_instance_allowed")
         if user_input is not None:
-            return self.async_create_entry(title="Better-Assist", data={}, options=user_input)
+            return self.async_create_entry(title="Dynamic Assist", data={}, options=user_input)
         return self.async_show_form(step_id="user", data_schema=_schema())
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: config_entries.ConfigEntry) -> config_entries.OptionsFlow:
-        return BetterAssistOptions()
+        return DynamicAssistOptions()
 
 
-class BetterAssistOptions(config_entries.OptionsFlow):
+class DynamicAssistOptions(config_entries.OptionsFlow):
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> config_entries.ConfigFlowResult:
         if user_input is not None:
             return self.async_create_entry(data=user_input)

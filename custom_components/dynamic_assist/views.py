@@ -35,24 +35,24 @@ class _Base(HomeAssistantView):
 
 
 class PlanView(_Base):
-    url = "/api/better_assist/plan"
-    name = "api:better_assist:plan"
+    url = "/api/dynamic_assist/plan"
+    name = "api:dynamic_assist:plan"
 
     async def post(self, request: web.Request) -> web.StreamResponse:
         return await self._run(handle_plan, request)
 
 
 class RenderView(_Base):
-    url = "/api/better_assist/render"
-    name = "api:better_assist:render"
+    url = "/api/dynamic_assist/render"
+    name = "api:dynamic_assist:render"
 
     async def post(self, request: web.Request) -> web.StreamResponse:
         return await self._run(handle_render, request)
 
 
 class ProvidersView(_Base):
-    url = "/api/better_assist/providers"
-    name = "api:better_assist:providers"
+    url = "/api/dynamic_assist/providers"
+    name = "api:dynamic_assist:providers"
 
     async def get(self, request: web.Request) -> web.StreamResponse:
         return await self._run(handle_providers, request)
@@ -64,6 +64,6 @@ def ws_pipeline(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     """Which pipeline the card runs; null for the preferred one."""
     entry = hass.data.get(DOMAIN, {}).get("entry")
     if entry is None:
-        connection.send_error(msg["id"], "not_configured", "Better-Assist is not set up")
+        connection.send_error(msg["id"], "not_configured", "Dynamic Assist is not set up")
         return
     connection.send_result(msg["id"], {"pipeline": chosen_pipeline(entry)})

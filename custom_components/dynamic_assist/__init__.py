@@ -1,4 +1,4 @@
-"""Better-Assist: a search-first Lovelace card (plus optional LLM plan/render endpoints for Ask AI)."""
+"""Dynamic Assist: a search-first Lovelace card (plus optional LLM plan/render endpoints for Ask AI)."""
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         domain_data["_views"] = True
         if _FRONTEND_DIR.is_dir():
             await hass.http.async_register_static_paths([StaticPathConfig(c.URL_BASE, str(_FRONTEND_DIR), False)])
-        # defines custom:better-assist-card on every dashboard
+        # defines custom:dynamic-assist-card on every dashboard
         frontend.add_extra_js_url(hass, f"{c.URL_BASE}/{c.CARD_JS}?v={c.VERSION}")
     if not (_FRONTEND_DIR / c.CARD_JS).is_file():
         _LOGGER.warning("%s not found in %s; the card will not load until the frontend is built", c.CARD_JS, _FRONTEND_DIR)

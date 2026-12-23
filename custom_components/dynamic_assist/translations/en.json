@@ -1,0 +1,27 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Dynamic Assist",
+        "description": "Choose the assistant Dynamic Assist uses for speech, commands and AI answers. Add or change assistants under Settings > Voice assistants.",
+        "data": {
+          "pipeline": "Assistant"
+        }
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Dynamic Assist",
+        "description": "Choose the assistant Dynamic Assist uses for speech, commands and AI answers. Add or change assistants under Settings > Voice assistants.",
+        "data": {
+          "pipeline": "Assistant"
+        }
+      }
+    }
+  }
+}
