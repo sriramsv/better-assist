@@ -55,15 +55,17 @@ Switch the toggle to **Ask AI**, type a request and press Enter (or the send ico
 
 **Hidden entities.** Entities with an entity category (config, diagnostic) or hidden in the registry are left out of Search and Ask AI results, before ranking and before the limit. Words like `diagnostic`, `config`, `hidden` or `all entities` in the query bring them back for that query; `include_hidden: true` brings them back always.
 
-**Ask AI needs a model** behind your Assist pipeline (see "AI model"); if the call
+**Ask AI needs a model** behind the chosen assistant (see "AI model"); if the call
 fails the card shows "Could not reach Home Assistant" or the error inline. Both endpoints require HA authentication. Limits:
 256 KB body (413), JSON only (415), 10 requests per 10 s per user (429), unknown tools 400. Errors are JSON `{"error": "..."}`.
 The last mode is remembered per card in `sessionStorage` (keys prefixed `better-assist:`).
 
 ## AI model
 
-The integration has no settings. On each request it takes your **preferred Assist pipeline** (Settings > Voice assistants), finds the
-config entry behind its conversation agent, and calls that model directly. A change to the pipeline applies to the next question.
+The integration has one setting: the **Assistant** (an Assist pipeline), under Settings > Devices & services > Better-Assist >
+Configure. The default is your preferred one. On each request it finds the config entry behind that assistant's conversation agent and
+calls that model directly. A change to the setting or the assistant applies to the next question. If the chosen assistant is deleted,
+requests fail with an error instead of moving to another one.
 
 **Supported agents.** Conversation agents of `llama_cpp` (any OpenAI-compatible server at its URL), `open_router`,
 `openai_conversation` and `ollama` (through its `/v1` API). The entry must be loaded and have a key or a local (private/LAN/loopback)
@@ -115,7 +117,7 @@ with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
 | `exclude_entities` | list | none | up to 200 | Never show these entities. |
 | `query` | string | none | max 80 chars | Search that runs on load. |
 | `suggestions` | list | lights on, unavailable, low battery, doors open, temperature | up to 6, max 80 chars each | Chips shown before you type, until you have recent queries (see `recent_queries`). |
-| `assist_agent` | string | `default` with `mode: ask`, else none | `default`, or a `conversation.*` agent id | Where **Ask** sends commands and what the AI could not answer. `default` is your preferred Assist pipeline. See "Ask: Assist, Ask AI and search in one box". |
+| `assist_agent` | string | `default` with `mode: ask`, else none | `default`, or a `conversation.*` agent id | Where **Ask** sends commands and what the AI could not answer. `default` is the assistant from the integration's settings. See "Ask: Assist, Ask AI and search in one box". |
 | `show_events` | boolean | `true` for a chip, else `false` | | Show what automations send as `better_assist_show` events. See "Show things from automations". |
 | `ask_route` | string | `auto` | `auto`, `assist`, `ask` | Where Ask sends a request when `assist_agent` is set: classify each one (`auto`), or always Assist, or always Ask AI. |
 | `recent_queries` | integer | 6 | 0-12 | Remember this many recent queries (Search and Ask AI keep separate lists, in this browser) and show them as chips instead of the canned `suggestions`. Each chip has an x to forget it. A search counts once its results stay on screen for 1.5 s; an Ask counts when sent. `0` turns it off and always shows `suggestions`. |
@@ -145,7 +147,7 @@ Standard HA keys are accepted and ignored by the parser: `grid_options`, `layout
 `column_span`, `row_span`, `card_mod`, `card_type`. In a sections view the card defaults to full width and can be resized
 to any size.
 
-The AI model is not a card option; it comes from your Assist pipeline. See "AI model".
+The AI model is not a card option; it comes from the assistant in the integration's settings. See "AI model".
 
 Invalid options throw a config error. A visual editor (`ha-form`) offers mode,
 domains, query, limit, title and height, with the pinned view, `pinned_entities` and the toggles under an expandable **Advanced** section, plus a **Domain cards** section (below the form) listing every domain in your HA with its entity count, the default card, a card-type override (written to `cards`) and a Reset button; overridden domains are marked and sorted first.
@@ -290,7 +292,7 @@ the chip and closes the results. Navigation only ever uses internal paths.
 for this; without it, its Ask toggle is only Ask AI.
 
 ```yaml
-assist_agent: default   # your Assist pipeline (default), or any conversation.* id
+assist_agent: default   # the assistant from the settings (default), or any conversation.* id
 ask_route: auto         # auto (default) | assist | ask
 ```
 
@@ -345,7 +347,7 @@ The router is a small text classifier that runs in the browser: no network and n
 
 In Ask, the mic button records a question and the answer is read aloud. Typed questions stay silent.
 
-- It uses your **preferred Assist pipeline** (Settings > Voice assistants): its speech-to-text and its text-to-speech. In between,
+- It uses the assistant from the integration's settings (see "AI model"): its speech-to-text and its text-to-speech. In between,
   the text goes through Ask as if you typed it, so locks, alarms and garage doors still ask first.
 - Recording ends when you stop talking, or when you tap the button again. Tap it while it speaks to stop.
 - The mic needs `https` (or `localhost`) and permission in the browser or app. Without `https` the button is not shown.

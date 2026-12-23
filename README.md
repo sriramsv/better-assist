@@ -37,8 +37,8 @@ type: custom:better-assist-card
 mode: ask   # search (default) or ask
 ```
 
-There are no AI settings here. Better-Assist uses your **preferred Assist pipeline** for speech, commands and answers, so choose the
-models under **Settings > Voice assistants**.
+Better-Assist uses one of your **Assist assistants** for speech, commands and answers. It starts with your preferred one; pick another
+under **Settings > Devices & services > Better-Assist > Configure**. Models are chosen per assistant, under **Settings > Voice assistants**.
 
 To fold it into a chip in the corner, add `chip: true` and `position: bottom-right`. The [reference](docs/reference.md) covers every option.
 

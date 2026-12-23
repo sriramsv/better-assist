@@ -37187,7 +37187,7 @@ function UN(e) {
 // src/voice/icons.ts
 var MicIcon = Vu(/* @__PURE__ */ (0, B.jsx)("path", { d: "M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3m5-3c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92z" }), "Mic"), StopIcon = Vu(/* @__PURE__ */ (0, B.jsx)("path", { d: "M6 6h12v12H6z" }), "Stop");
 // src/voice/pipeline.ts
-// Runs stages of Home Assistant's preferred Assist pipeline: speech-to-text, its agent, and text-to-speech.
+// Runs stages of the Assist pipeline chosen in the integration's settings: speech-to-text, its agent, and text-to-speech.
 var voiceContext, RECORDER = `registerProcessor("better-assist-recorder", class extends AudioWorkletProcessor {
 	process([[input]]) {
 		if (input) this.port.postMessage(Int16Array.from(input, (v) => Math.max(-1, Math.min(1, v)) * 32767));
@@ -37208,14 +37208,15 @@ function pipelineRun(e, t, n, r) {
 	let i = !1, a, o = () => {
 		i || (i = !0, a?.());
 	};
-	return e.connection.subscribeMessage((e) => {
+	return e.callWS({ type: "better_assist/pipeline" }).then(({ pipeline: a }) => i ? void 0 : e.connection.subscribeMessage((e) => {
 		i || (n(e), e.type === "error" ? (o(), r(Error(e.data?.message || "The Assist pipeline failed"))) : e.type === "run-end" && o());
 	}, {
 		type: "assist_pipeline/run",
 		timeout: 60,
+		...a ? { pipeline: a } : {},
 		...t
-	}).then((e) => {
-		a = e, i && e();
+	})).then((e) => {
+		a = e, i && e?.();
 	}, (e) => {
 		i || (i = !0, r(Error(e?.message || "Could not start the Assist pipeline")));
 	}), o;
@@ -39542,7 +39543,7 @@ function cI(e, t = []) {
 				mode: "dropdown",
 				options: [{
 					value: "default",
-					label: "Assist pipeline (default)"
+					label: "Assistant from the Better-Assist settings (default)"
 				}, ...t.map((e) => ({
 					value: e,
 					label: e

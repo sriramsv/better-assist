@@ -13,7 +13,8 @@ const HOME = [entity("light.desk", "on", "Desk lamp"), entity("lock.front_door",
 const speech = (type, text) => ({ response: { response_type: type, speech: { plain: { speech: text } }, data: {} }, conversation_id: "c1" });
 
 // The pipeline's own agent: replies to a text the way assist_pipeline/run does.
-const pipelineReply = (log, reply) => async (send, { start_stage, input }) => {
+const pipelineReply = (log, reply) => async (send, { start_stage, input, pipeline }) => {
+	log.pipelines.push(pipeline);
 	assert.equal(start_stage, "intent");
 	log.assist.push(input.text);
 	for (const event of [{ type: "run-start", data: {} }, { type: "intent-end", data: { intent_output: reply } }, { type: "run-end" }]) setTimeout(() => send(event));
@@ -27,11 +28,11 @@ async function until(check, what, ms = 4000) {
 	assert.fail(`timed out waiting for ${what}`);
 }
 
-async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, degraded = false, thinking, voice } = {}) {
+async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, degraded = false, thinking, voice, pipeline = null } = {}) {
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
-	const log = { assist: [], agents: [], plan: [], sent: [], history: [] };
+	const log = { assist: [], pipelines: [], agents: [], plan: [], sent: [], history: [] };
 	log.ask = pipelineReply(log, reply);
 	window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 	window.ResizeObserver = class {
@@ -51,7 +52,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		entities: Object.fromEntries(states.map(({ entity_id }) => [entity_id, { entity_id, area_id: entity_id.includes("bedroom") ? "bedroom" : null }])),
 		devices: {}, areas: { bedroom: { area_id: "bedroom", name: "Bedroom" } }, floors: {}, panels: {}, services: {}, language: "en", locale: { language: "en" },
 		themes: { darkMode: false }, user: { id: "u", name: "u" }, config: {}, localize: () => "",
-		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : []), callService: async () => ({}),
+		callWS: async (msg) => (msg.type === "history/history_during_period" ? (log.history.push(msg), history(msg)) : msg.type === "better_assist/pipeline" ? { pipeline } : []), callService: async () => ({}),
 		connection: { subscribeEvents: async () => () => {}, sendMessagePromise: async () => [], subscribeMessage: log.ask, ...log.connection },
 		callApi: async (_m, _p, body) => (log.assist.push(body.text), log.agents.push(body.agent_id), reply),
 		fetchWithAuth: async (_u, init) => {
@@ -155,6 +156,16 @@ test("Ask uses the pipeline's agent unless the card names one", async (t) => {
 		card.submit("turn off the zzqx");
 		await until(() => card.text().includes("Done it"), "the Assist answer");
 		assert.deepEqual([card.log.assist, card.log.agents], [["turn off the zzqx"], agents]);
+	}
+});
+
+test("the assistant chosen in the settings is used for commands, listening and speaking", async (t) => {
+	for (const pipeline of [null, "01abc"]) {
+		const card = await open(t, { pipeline, reply: speech("action_done", "Done it"), voice: voicePipeline({ heard: "turn off the zzqx" }) });
+		card.click("[data-voice]");
+		await until(() => card.log.said.length === 1, "the spoken reply");
+		const want = pipeline ?? undefined;
+		assert.deepEqual([card.log.pipelines, card.log.runs.map((r) => [r.start_stage, r.pipeline])], [[want], [["stt", want], ["tts", want]]]);
 	}
 });
 

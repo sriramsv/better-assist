@@ -1,19 +1,27 @@
-"""Glue: the conversation agent of the preferred Assist pipeline, for discover() (needs homeassistant)."""
+"""Glue: the conversation agent of the chosen Assist pipeline, for discover() (needs homeassistant)."""
 
 from __future__ import annotations
 
 from typing import Any
 
 from homeassistant.components.assist_pipeline import PipelineNotFound, async_get_pipeline
-from homeassistant.config_entries import ConfigEntryState
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
+from .const import CONF_PIPELINE, PREFERRED
 
-def pipeline_agent(hass: HomeAssistant) -> dict[str, Any] | None:
+
+def chosen_pipeline(entry: ConfigEntry) -> str | None:
+    """The pipeline id from the options, or None for the preferred one."""
+    chosen = entry.options.get(CONF_PIPELINE, PREFERRED)
+    return None if chosen == PREFERRED else chosen
+
+
+def pipeline_agent(hass: HomeAssistant, pipeline_id: str | None) -> dict[str, Any] | None:
     """None for the built-in agent and for agents without a loaded config entry."""
     try:
-        engine = async_get_pipeline(hass).conversation_engine
+        engine = async_get_pipeline(hass, pipeline_id).conversation_engine
     except PipelineNotFound:
         return None
     entity = er.async_get(hass).async_get(engine)

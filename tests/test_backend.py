@@ -175,7 +175,7 @@ class Pure(unittest.TestCase):
         for agent in (None, no_key, other, {**AGENT, "options": {}}, {**AGENT, "data": {"base_url": "nope"}}):
             resolver = resolve.Resolver(lambda agent=agent: agent)
             self.assertEqual(resolver.describe(), {"ai": None})
-            with self.assertRaisesRegex(llm_client.LlmError, "Assist pipeline"):
+            with self.assertRaisesRegex(llm_client.LlmError, "assistant chosen"):
                 resolver.endpoint("plan")
 
     def test_clean_strips_thinking_fences_and_trailing_prose(self) -> None:

@@ -3,11 +3,25 @@
     "step": {
       "user": {
         "title": "Better-Assist",
-        "description": "Better-Assist uses your preferred Assist pipeline for speech, commands and AI answers. Choose the models under Settings > Voice assistants."
+        "description": "Choose the assistant Better-Assist uses for speech, commands and AI answers. Add or change assistants under Settings > Voice assistants.",
+        "data": {
+          "pipeline": "Assistant"
+        }
       }
     },
     "abort": {
       "single_instance_allowed": "Already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Better-Assist",
+        "description": "Choose the assistant Better-Assist uses for speech, commands and AI answers. Add or change assistants under Settings > Voice assistants.",
+        "data": {
+          "pipeline": "Assistant"
+        }
+      }
     }
   }
 }

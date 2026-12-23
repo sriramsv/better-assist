@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 DOMAIN = "better_assist"
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 URL_BASE = "/better_assist"
 CARD_JS = "better-assist-card.js"
 
+CONF_PIPELINE = "pipeline"
+PREFERRED = "preferred"  # what Home Assistant's assistant picker sends for the preferred one
+
 NO_PROVIDER_MSG = (
-    "The preferred Assist pipeline has no AI model Better-Assist can use: under Settings > Voice assistants, choose a "
+    "The assistant chosen for Better-Assist has no AI model Better-Assist can use: under Settings > Voice assistants, choose a "
     "conversation agent from llama.cpp, OpenRouter, OpenAI or Ollama."
 )
 

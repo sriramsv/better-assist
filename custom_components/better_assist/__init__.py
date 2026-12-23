@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
-from homeassistant.components import frontend
+from homeassistant.components import frontend, websocket_api
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
@@ -14,8 +14,8 @@ from . import const as c
 from .handlers import Backend
 from .ratelimit import RateLimiter
 from .resolve import LazyLlm, Resolver
-from .snapshots import pipeline_agent
-from .views import PlanView, ProvidersView, RenderView
+from .snapshots import chosen_pipeline, pipeline_agent
+from .views import PlanView, ProvidersView, RenderView, ws_pipeline
 
 _LOGGER = logging.getLogger(__name__)
 _FRONTEND_DIR = Path(__file__).parent / "frontend"
@@ -25,8 +25,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
     session = async_get_clientsession(hass)
-    resolver = Resolver(lambda: pipeline_agent(hass))
+    resolver = Resolver(lambda: pipeline_agent(hass, chosen_pipeline(entry)))
     domain_data = hass.data.setdefault(c.DOMAIN, {})
+    domain_data["entry"] = entry
     domain_data["backend"] = Backend(
         LazyLlm(session, resolver, "plan"),
         LazyLlm(session, resolver, "render"),
@@ -37,6 +38,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.http.register_view(PlanView(hass))
         hass.http.register_view(RenderView(hass))
         hass.http.register_view(ProvidersView(hass))
+        websocket_api.async_register_command(hass, ws_pipeline)
         domain_data["_views"] = True
         if _FRONTEND_DIR.is_dir():
             await hass.http.async_register_static_paths([StaticPathConfig(c.URL_BASE, str(_FRONTEND_DIR), False)])
@@ -48,5 +50,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    hass.data.get(c.DOMAIN, {}).pop("backend", None)
+    for key in ("backend", "entry"):
+        hass.data.get(c.DOMAIN, {}).pop(key, None)
     return True

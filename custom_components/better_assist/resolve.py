@@ -1,4 +1,4 @@
-"""Resolve which LLM endpoint answers at call time: the one behind the Assist pipeline (pure: no homeassistant imports)."""
+"""Resolve which LLM endpoint answers at call time: the one behind the chosen Assist pipeline (pure: no homeassistant imports)."""
 
 from __future__ import annotations
 
