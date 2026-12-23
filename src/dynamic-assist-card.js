@@ -36739,7 +36739,7 @@ var Qj = (e) => {
 	boxShadow: "var(--ha-card-box-shadow, 0 8px 24px rgba(0,0,0,.28))",
 	backgroundImage: "none"
 };
-function iM({ open: e, anchor: t, barWidth: n, id: r, role: i, label: a, panelRef: o, onKeyDown: s, placement: c = "bottom-start", children: l }) {
+function iM({ open: e, anchor: t, barWidth: n, id: r, role: i, label: a, panelRef: o, onKeyDown: s, placement: c = "bottom-start", large: u = !1, children: l }) {
 	return /* @__PURE__ */ (0, B.jsx)(nM, {
 		open: e && t !== null,
 		anchorEl: t,
@@ -36752,7 +36752,7 @@ function iM({ open: e, anchor: t, barWidth: n, id: r, role: i, label: a, panelRe
 			}]
 		},
 		style: {
-			width: Math.min(560, Math.max(320, n ?? 320)),
+			width: u ? 1e3 : Math.min(560, Math.max(320, n ?? 320)),
 			maxWidth: "calc(100vw - 16px)",
 			zIndex: 1400
 		},
@@ -36762,7 +36762,10 @@ function iM({ open: e, anchor: t, barWidth: n, id: r, role: i, label: a, panelRe
 			role: i,
 			"aria-label": a,
 			elevation: 0,
-			sx: rM,
+			sx: u ? {
+				...rM,
+				maxHeight: "calc(100vh - 160px)"
+			} : rM,
 			onKeyDown: s,
 			children: l
 		})
@@ -38560,7 +38563,7 @@ var XP = [
 	"& .MuiOutlinedInput-notchedOutline": { borderColor: "var(--divider-color, rgba(127,127,127,.4))" },
 	"& .Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: "var(--primary-color, currentColor)" }
 }, $P = 480, eF = (e) => e ? [...e.querySelectorAll("[data-option]")] : [], tF = (e) => e instanceof Element && e.closest("[role=dialog], [role=alertdialog]") !== null;
-function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDomains: a, excludeEntities: o, limit: s = 24, initialQuery: c = "", suggestions: l, results: u = "dropdown", below: d, showHeadings: f, controlFirst: p = !0, askRender: m = "direct", columns: h, recentQueries: g = 6, assistAgent: v, askRoute: y = "auto", showEvents: b }) {
+function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDomains: a, excludeEntities: o, limit: s = 24, initialQuery: c = "", suggestions: l, results: u = "dropdown", popupSize, below: d, showHeadings: f, controlFirst: p = !0, askRender: m = "direct", columns: h, recentQueries: g = 6, assistAgent: v, askRoute: y = "auto", showEvents: b }) {
 	let x = Hh(), S = Ok(), C = S !== null && !S.expanded, w = u === "dropdown", T = t === "ask", E = v !== void 0, [D, O] = (0, _.useState)(c), [sent, setSent] = (0, _.useState)(""), [k, A] = (0, _.useState)(""), [j, M] = (0, _.useState)(c), [N, P] = (0, _.useState)(0), [F, ee] = (0, _.useState)(!1), I = a8(void 0, {
 		askRender: m,
 		limit: s,
@@ -38904,6 +38907,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		w ? /* @__PURE__ */ (0, B.jsx)(iM, {
 			open: F && !C,
 			placement: S?.pinned ? "top-end" : "bottom-start",
+			large: popupSize === "large",
 			anchor: fe.current,
 			barWidth: he,
 			id: me,
@@ -39029,7 +39033,7 @@ var uF = () => {
 	lineHeight: 1.3,
 	color: "var(--ha-card-header-color, var(--primary-text-color, inherit))"
 };
-function pF({ title: e, suggestions: t, preset: n, pinnedEntities: r, mode: i = "search", domains: a, query: o, limit: s, source: c = dF, results: l = "dropdown", showHeadings: u = !1, controlFirst: d = !0, askRender: f = "direct", excludeDomains: p, excludeEntities: m, storageKey: h = "default", shell: g, columns: v, recentQueries: y, assistAgent: b, askRoute: x, showEvents: S }) {
+function pF({ title: e, suggestions: t, preset: n, pinnedEntities: r, mode: i = "search", domains: a, query: o, limit: s, source: c = dF, results: l = "dropdown", popupSize, showHeadings: u = !1, controlFirst: d = !0, askRender: f = "direct", excludeDomains: p, excludeEntities: m, storageKey: h = "default", shell: g, columns: v, recentQueries: y, assistAgent: b, askRoute: x, showEvents: S }) {
 	let C = (0, _.useRef)(null), w = (Au(C) ?? 320) < 320, [T, E] = (0, _.useState)(() => Pu(uF(), h, i)), D = (e) => {
 		E(e), Fu(uF(), h, e);
 	}, O = n !== void 0 || (r?.length ?? 0) > 0 ? /* @__PURE__ */ (0, B.jsx)(lF, {
@@ -39066,6 +39070,7 @@ function pF({ title: e, suggestions: t, preset: n, pinnedEntities: r, mode: i = 
 			initialQuery: o,
 			suggestions: t,
 			results: l,
+			popupSize,
 			below: O,
 			showHeadings: u,
 			controlFirst: d,
@@ -39180,7 +39185,7 @@ function yF(e) {
 		})
 	});
 }
-var bF = 2e3, xF = ["dropdown", "inline"], SF = ["inline", "bottom-right"], CF = ["direct", "model"], wF = ["search", "ask"], TF = /^[a-z0-9_]+\.[a-z0-9_]+$/, EF = /* @__PURE__ */ new Set([
+var bF = 2e3, xF = ["dropdown", "inline"], POPUP_SIZES = ["normal", "large"], SF = ["inline", "bottom-right"], CF = ["direct", "model"], wF = ["search", "ask"], TF = /^[a-z0-9_]+\.[a-z0-9_]+$/, EF = /* @__PURE__ */ new Set([
 	"type",
 	"grid_options",
 	"layout_options",
@@ -39190,7 +39195,7 @@ var bF = 2e3, xF = ["dropdown", "inline"], SF = ["inline", "bottom-right"], CF =
 	"row_span",
 	"card_mod",
 	"card_type"
-]), DF = /^[a-z][a-z0-9_]{0,39}$/, OF = /* @__PURE__ */ new Set(/* @__PURE__ */ "mode.domains.query.preset.title.height.suggestions.area.entities.name.group_by_area.columns.limit.results.cards.exclude_domains.exclude_entities.pinned_entities.calendar_card.recent_queries.assist_agent.ask_route.show_events.show_headings.control_first.include_hidden.ask_render.chip.chip_label.close_after.position.offset_bottom.offset_right".split(".")), kF = (e) => {
+]), DF = /^[a-z][a-z0-9_]{0,39}$/, OF = /* @__PURE__ */ new Set(/* @__PURE__ */ "mode.domains.query.preset.title.height.suggestions.area.entities.name.group_by_area.columns.limit.results.popup_size.cards.exclude_domains.exclude_entities.pinned_entities.calendar_card.recent_queries.assist_agent.ask_route.show_events.show_headings.control_first.include_hidden.ask_render.chip.chip_label.close_after.position.offset_bottom.offset_right".split(".")), kF = (e) => {
 	throw Error(`dynamic-assist: ${e}`);
 }, AF = /^(?:default|conversation\.[a-z0-9_]{1,80})$/;
 function jF(e) {
@@ -39239,6 +39244,8 @@ function LF(e) {
 	typeof b == "string" && CF.includes(b) || kF(`ask_render must be one of ${CF.join(", ")}`);
 	let x = t.results ?? "dropdown";
 	typeof x == "string" && xF.includes(x) || kF(`results must be one of ${xF.join(", ")}`);
+	let popupSize = t.popup_size ?? "normal";
+	typeof popupSize == "string" && POPUP_SIZES.includes(popupSize) || kF(`popup_size must be one of ${POPUP_SIZES.join(", ")}`);
 	let S = t.limit ?? (i === void 0 ? 24 : 50);
 	return MF(S, 1, 100) || kF("limit must be an integer between 1 and 100"), {
 		mode: r,
@@ -39255,6 +39262,7 @@ function LF(e) {
 		columns: t.columns,
 		limit: S,
 		results: x,
+		popupSize,
 		cards: aO(t.cards),
 		calendarCard: iO(t.calendar_card),
 		recentQueries: _,
@@ -39381,6 +39389,7 @@ var YF = "dynamic-assist-card-editor", XF = {
 	columns: "Columns",
 	advanced: "Advanced",
 	results: "Show results",
+	popup_size: "Popup size",
 	pinned_cards: "Pinned cards (domain or entity id -> card type)",
 	exclude_domains: "Hide these domains",
 	exclude_entities: "Hide these entities",
@@ -39666,6 +39675,16 @@ function cI(e, t = []) {
 			} }
 		},
 		{
+			name: "popup_size",
+			selector: { select: {
+				mode: "dropdown",
+				options: POPUP_SIZES.map((e) => ({
+					value: e,
+					label: e === "large" ? "Large" : "Normal"
+				}))
+			} }
+		},
+		{
 			name: "chip",
 			selector: { boolean: {} }
 		},
@@ -39737,6 +39756,7 @@ var dI = class extends HTMLElement {
 		e.hass = this.#t, e.schema = cI(typeof t == "string" && t !== "ask" && rF.includes(t) ? t : void 0, ZF(this.#t)), e.data = {
 			mode: "search",
 			results: "dropdown",
+			popup_size: "normal",
 			...this.#e,
 			pinned_cards: aI(this.#e.cards)
 		}, e.computeLabel = (e) => XF[e.name] ?? e.name, e.isConnected || this.replaceChildren(e), this.#o(!0);
@@ -39836,6 +39856,7 @@ var pI = BF, mI = ":host{display:block;height:100%;min-height:0}*,*::before,*::a
 				e.query
 			]),
 			results: e.results,
+			popupSize: e.popupSize,
 			excludeDomains: e.excludeDomains,
 			excludeEntities: e.excludeEntities,
 			pinnedEntities: e.pinnedEntities,

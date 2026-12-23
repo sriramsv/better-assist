@@ -88,6 +88,7 @@ query: lights on         # optional, max 80 chars; runs on load
 limit: 24                # optional, 1-100, default 24 results before "Show more"
 height: 520              # optional, 120-2000 px; omit to fill whatever the layout gives the card
 results: dropdown        # optional: dropdown (default) | inline (both modes)
+popup_size: normal       # optional: normal (default) | large
 pinned_entities: [light.kitchen_lamp, climate.hall]  # optional, up to 24, native cards below the bar
 show_headings: false     # optional: keep the title/headings/summaries of Ask AI answers (default false)
 control_first: true      # optional: tiered order, devices before status before helpers, unavailable last (default true)
@@ -111,6 +112,7 @@ with a suggestion (`unknown option "limt" (did you mean "limit"?)`).
 | `type` | string | - | `custom:dynamic-assist-card` | Required by HA. |
 | `mode` | string | `search` | `search`, `ask` | Interface the card opens in. The Search / Ask AI toggle switches it at any time. |
 | `results` | string | `dropdown` | `dropdown`, `inline` | Results float under the bar, or render inside the card. Both modes. |
+| `popup_size` | string | `normal` | `normal`, `large` | How big the `dropdown` popup is. `normal`: the width of the bar, 320 to 560px, up to 70% of the screen height. `large`: up to 1000px wide and nearly the full height, so more cards fit side by side. |
 | `limit` | integer | 24 (50 with `preset`) | 1-100 | Results shown before "Show more". |
 | `domains` | list | all | up to 12 | Restricts what search can return to these domains. |
 | `exclude_domains` | list | none | up to 12 | Never show these domains. |

@@ -78,6 +78,10 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		route: () => root().querySelector("[data-route]")?.getAttribute("data-route"),
 		click: (selector) => root().querySelector(selector).click(),
 		has: (selector, inApp = true) => root().querySelector(inApp ? `#app ${selector}` : selector) !== null,
+		popup: () => {
+			const popper = root().querySelector(".MuiPopper-root");
+			return { popper: popper.style, panel: window.getComputedStyle(popper.querySelector(".MuiPaper-root")) };
+		},
 		columns: () => root().querySelector("[data-columns]")?.getAttribute("data-columns"),
 		clickText: (label) => [...root().querySelectorAll("button")].find((b) => b.textContent === label).click(),
 		type(value) {
@@ -224,6 +228,17 @@ for (const [query, expected] of [
 		assert.deepEqual(shown(card), expected);
 	});
 }
+
+test("popup_size: large opens a bigger popup", async (t) => {
+	for (const [popup_size, width, maxHeight] of [[undefined, "500px", "537.6px"], ["large", "1000px", "608px"]]) {
+		const card = await open(t, { config: { mode: "search", popup_size }, states: MANY });
+		card.type("lamp");
+		await until(() => card.has(".MuiPopper-root", false), "the popup");
+		const { popper, panel } = card.popup();
+		assert.deepEqual([popper.width, panel.maxHeight], [width, maxHeight]);
+	}
+	await assert.rejects(open(t, { config: { popup_size: "huge" } }), /popup_size must be one of normal, large/);
+});
 
 test("two devices with the same name are both shown", async (t) => {
 	const card = await open(t, { config: { mode: "search", results: "inline" }, states: MANY });
