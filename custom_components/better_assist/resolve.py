@@ -47,11 +47,11 @@ class LazyLlm:
         ep = self._resolver.endpoint(self._role)
         return HttpLlm(self._session, ep, self._resolver.rejected_extra), ep
 
-    async def complete(self, messages: list[Message], timeout: float, tool: Mapping[str, Any] | None = None) -> str:
+    async def complete(self, messages: list[Message], timeout: float) -> str:
         llm, ep = self._llm()
         if self._role == "plan" and ep.local:
             timeout = min(timeout, c.PLAN_TIMEOUT_LOCAL)
-        return await llm.complete(messages, timeout, tool)
+        return await llm.complete(messages, timeout)
 
     async def stream(self, messages: list[Message], timeout: float) -> AsyncIterator[str]:
         async for chunk in self._llm()[0].stream(messages, timeout):

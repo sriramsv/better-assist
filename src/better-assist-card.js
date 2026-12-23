@@ -24388,8 +24388,9 @@ function zb(e, t, n, r = {}) {
 	};
 }
 // src/host/offlineFallback.ts
-function Bb(e, t, n = 24) {
+function Bb(e, t, n = 24, r = {}) {
 	return zb(e.entities(), e.areas(), t, {
+		...r,
 		limit: n,
 		controlFirst: e.controlFirst,
 		includeHidden: e.includeHidden
@@ -24471,7 +24472,7 @@ function Yb(e, t) {
 	}
 }
 // src/host/aiDevices.ts
-var AI_DOMAINS = /* @__PURE__ */ new Set("light.cover.lock.climate.fan.media_player.vacuum.lawn_mower.camera.alarm_control_panel.water_heater.humidifier.valve.siren.person.timer.weather.input_select.input_boolean.scene.script.todo".split(".")), AI_CLASSES = /* @__PURE__ */ new Set("door.garage_door.window.opening.lock.motion.occupancy.presence.moisture.gas.smoke.carbon_monoxide.temperature.humidity".split(".")), AI_CLOSEST = 60, AI_MOST = 400;
+var AI_DOMAINS = /* @__PURE__ */ new Set("light.cover.lock.climate.fan.media_player.vacuum.lawn_mower.camera.alarm_control_panel.water_heater.humidifier.valve.siren.person.timer.weather.input_select.input_boolean.scene.script.todo".split(".")), AI_CLASSES = /* @__PURE__ */ new Set("door.garage_door.window.opening.lock.motion.occupancy.presence.moisture.gas.smoke.carbon_monoxide.temperature.humidity".split(".")), AI_MOST = 60, AI_CLOSEST = 30, AI_KINDS = [...AI_DOMAINS, ...AI_CLASSES];
 // "entity_id | name | room | kind | state", with the state in the words the card uses ("open", "on at 40%").
 function deviceLine(e) {
 	let t = BP(e), n = `${e.name} is `, r = t.startsWith(n) ? t.slice(n.length) : e.state;
@@ -24483,7 +24484,8 @@ function deviceLine(e) {
 		r
 	].map((e) => e.replace(/[\s|]+/g, " ").trim()).join(" | ").slice(0, 300);
 }
-// The closest matches to the words of the request, then the home's main devices.
+// Half the list is the closest matches to the words of the request, half is main devices, taking turns between kinds so a home
+// full of lights still sends its locks. More matches fill what is left. shortcut: a question about more than 60 matching devices sees only 60; raise AI_MOST if models get faster.
 function aiDevices(e, t, n) {
 	let r = Tg(t, e, n), i = termsOf(e, !0), a = r.flatMap((e) => {
 		let t = i.reduce((t, n) => {
@@ -24494,8 +24496,15 @@ function aiDevices(e, t, n) {
 			e,
 			s: t
 		}] : [];
-	}).sort((e, t) => t.s - e.s || gg(e.e).tier - gg(t.e).tier).slice(0, AI_CLOSEST).map((e) => e.e);
-	return [.../* @__PURE__ */ new Set([...a, ...r.filter((e) => AI_DOMAINS.has(e.domain) || Ob.has(e.domain) && AI_CLASSES.has(e.device_class ?? ""))])].slice(0, AI_MOST).map(deviceLine);
+	}).sort((e, t) => t.s - e.s || gg(e.e).tier - gg(t.e).tier).map((e) => e.e), o = /* @__PURE__ */ new Map(), s = r.filter((e) => AI_DOMAINS.has(e.domain) || Ob.has(e.domain) && AI_CLASSES.has(e.device_class ?? "")).map((e) => {
+		let t = Ob.has(e.domain) ? e.device_class : e.domain, n = o.get(t) ?? 0;
+		return o.set(t, n + 1), {
+			e,
+			n,
+			k: AI_KINDS.indexOf(t)
+		};
+	}).sort((e, t) => e.n - t.n || e.k - t.k).map((e) => e.e), c = a.slice(0, AI_CLOSEST), l = s.filter((e) => !c.includes(e)).slice(0, AI_MOST - AI_CLOSEST);
+	return [.../* @__PURE__ */ new Set([...c, ...l, ...a, ...s])].slice(0, AI_MOST).map(deviceLine);
 }
 // src/host/runHostChat.ts
 var Xb = "AI planning unavailable, showing search results", Zb = $({
@@ -24503,7 +24512,8 @@ var Xb = "AI planning unavailable, showing search results", Zb = $({
 		tool: Q(),
 		args: t6().optional()
 	})).max(6),
-	degraded: Z3().optional()
+	degraded: Z3().optional(),
+	unavailable: Z3().optional()
 });
 async function Qb(e, t) {
 	let n = await e.json().catch(() => null), r = typeof n?.error == "string" ? n.error.slice(0, 160) : null, i = Xh(e.status, t);
@@ -24528,8 +24538,10 @@ async function e8(e, t, n, a = {}) {
 async function* t8(e, t, n = {}) {
 	let r = n.fetchImpl ?? fetch, i = n.apiBase ?? "", a = n.fetchApi ?? ((e, t) => r(`${i}${e}`, t)), o = (n.askRender ?? "direct") === "direct", s = n.limit ?? 24, c, d = (t) => {
 		let r = bestMatch(e, t), i = r ? [r, ...t.filter((e) => e !== r)] : t, a = i.slice(0, r ? 1 : s);
-		return n.onResults?.(i, a.length), Mg(a);
-	};
+		return n.onResults?.(i, a.length), shownIds = a.map((e) => e.entity_id), Mg(a);
+	}, shownIds = [], local = o ? Bb(t, e, 100, n.find) : [];
+	// The matches come first and stay; what the AI says is added to them.
+	local.length > 0 && (yield d(local));
 	try {
 		c = await e8(a, e, n.signal, o ? {
 			devices: aiDevices(e, t.entities(), t.includeHidden),
@@ -24540,17 +24552,17 @@ async function* t8(e, t, n = {}) {
 		} : {});
 	} catch (r) {
 		if (!o || n.signal?.aborted) throw r;
-		n.onNotice?.(Xb), yield d(Bb(t, e, 100));
+		n.onNotice?.(Xb), n.onUnavailable?.(), local.length === 0 && (yield d(local));
 		return;
 	}
 	let shown = c.calls.find((e) => e.tool === "show_cards")?.args;
 	if (typeof shown?.answer == "string" && Array.isArray(shown.entity_ids)) {
 		let e = new Map(t.entities().map((e) => [e.entity_id, e])), r = shown.entity_ids.flatMap((t) => e.get(t) ?? []);
-		n.onAnswer?.(shown.answer), n.onResults?.(r, Math.min(r.length, s)), r.length > 0 && (yield Mg(r.slice(0, s)));
+		n.onAnswer?.(shown.answer), r.length > 0 && !(r.length === shownIds.length && r.every((e) => shownIds.includes(e.entity_id))) && (n.onResults?.(r, Math.min(r.length, s)), yield Mg(r.slice(0, s)));
 		return;
 	}
 	if (o && c.degraded) {
-		n.onNotice?.(Xb), yield d(Bb(t, e, 100));
+		n.onNotice?.(Xb), c.unavailable && n.onUnavailable?.(), local.length === 0 && (yield d(local));
 		return;
 	}
 	let l = c.calls.flatMap((e) => {
@@ -24567,8 +24579,8 @@ async function* t8(e, t, n = {}) {
 			controlFirst: t.controlFirst,
 			includeHidden: t.includeHidden,
 			query: e
-		}), i = r.length > 0 ? r : Bb(t, e, 100);
-		yield d(i);
+		});
+		yield d(r.length > 0 ? r : local);
 		return;
 	}
 	let u = await $b(a, "/api/render", {
@@ -24588,7 +24600,7 @@ var n8 = {
 	prompt: ""
 }, r8 = "";
 function i8(e, t, n, r = {}) {
-	let [i, a] = (0, _.useState)(n8), [answer, setAnswer] = (0, _.useState)(""), [o, s] = (0, _.useState)(r8), [c, l] = (0, _.useState)([]), [u, d] = (0, _.useState)(0), f = (0, _.useRef)(null), p = (0, _.useRef)(t);
+	let [i, a] = (0, _.useState)(n8), [answer, setAnswer] = (0, _.useState)(""), [unavailable, setUnavailable] = (0, _.useState)(!1), [o, s] = (0, _.useState)(r8), [c, l] = (0, _.useState)([]), [u, d] = (0, _.useState)(0), f = (0, _.useRef)(null), p = (0, _.useRef)(t);
 	p.current = t;
 	let { fetchApi: m } = Jh(), h = (0, _.useRef)(m);
 	h.current = m;
@@ -24608,7 +24620,7 @@ function i8(e, t, n, r = {}) {
 			streaming: !0,
 			error: null,
 			prompt: e
-		}), s(r8), setAnswer(""), l([]), d(0);
+		}), s(r8), setAnswer(""), setUnavailable(!1), l([]), d(0);
 		try {
 			let c = "", u = (e, t) => {
 				l(e), d(t);
@@ -24621,8 +24633,9 @@ function i8(e, t, n, r = {}) {
 				signal: i.signal,
 				onNotice: s,
 				onAnswer: setAnswer,
+				onUnavailable: () => setUnavailable(!0),
 				onResults: u
-			})) c += o, a((e) => ({
+			})) c = (g.current.askRender ?? "direct") === "direct" ? o : c + o, a((e) => ({
 				...e,
 				output: c
 			}));
@@ -24658,6 +24671,7 @@ function i8(e, t, n, r = {}) {
 		...i,
 		notice: o,
 		answer,
+		unavailable,
 		send: b,
 		show: x,
 		clear: S,
@@ -34081,7 +34095,24 @@ var MD = {
 		features: [],
 		tap: "more-info",
 		rules: ["numeric-sensor-graph", "percent-gauge"]
-	}
+	},
+	FD("siren", "Sirens", [], "toggle", { notes: "switching asks for confirmation" }),
+	FD("remote", "Remotes", [], "toggle"),
+	FD("camera", "Cameras", [], "more-info", { kind: "picture-entity" }),
+	FD("image", "Images", [], "more-info", { kind: "picture-entity" }),
+	FD("weather", "Weather", [], "more-info", { kind: "weather-forecast" }),
+	FD("todo", "To-do lists", [], "more-info", { kind: "todo-list" }),
+	...[
+		["text", "Texts"],
+		["input_text", "Input texts"],
+		["date", "Dates"],
+		["time", "Times"],
+		["datetime", "Dates and times"],
+		["input_datetime", "Input dates and times"]
+	].map(([e, t]) => FD(e, t, [], "more-info", {
+		kind: "entities",
+		notes: "a row you can edit"
+	}))
 ], RD = new Map(LD.map((e) => [e.domain, e])), zD = (e) => RD.get(e), BD = (e) => e.tap === "toggle" ? "tap toggles" : e.tap === "service" ? `tap calls ${e.service}` : "tap opens more-info";
 function VD(e) {
 	let t = zD(e);
@@ -34108,6 +34139,7 @@ var HD = "{entity}", UD = 2048, WD = [
 	"alarm-panel",
 	"weather-forecast",
 	"picture-entity",
+	"todo-list",
 	"plant-status"
 ], GD = [
 	"glance",
@@ -34232,7 +34264,10 @@ var oO = (e, t) => typeof e == "string" ? e.split(HD).join(t) : Array.isArray(e)
 function SO(e) {
 	let t = zD(e.domain);
 	if (!t) return hO([]);
-	let n = t.tap === "toggle" ? fO : t.tap === "service" ? pO(t.service ?? "", e.entity_id) : dO;
+	let n = e.domain === "siren" ? {
+		...fO,
+		confirmation: { text: "Switch this siren on or off?" }
+	} : t.tap === "toggle" ? fO : t.tap === "service" ? pO(t.service ?? "", e.entity_id) : dO;
 	return {
 		features: t.rules.reduce((t, n) => xO[n]?.(e, t) ?? t, t.features.map(mO)),
 		tap: n,
@@ -34266,8 +34301,25 @@ function wO(e) {
 		} : {}
 	};
 }
+// Domains with a Home Assistant card of their own.
+var OWN_CARD = {
+	"picture-entity": (e) => ({ entity: e }),
+	"weather-forecast": (e) => ({
+		entity: e,
+		forecast_type: "daily"
+	}),
+	"todo-list": (e) => ({ entity: e }),
+	entities: (e) => ({
+		entities: [e],
+		show_header_toggle: !1
+	})
+};
 function TO(e, t) {
-	return t === "thermostat" && e.domain === "climate" ? {
+	let n = zD(e.domain)?.kind ?? "";
+	return t === "auto" && Object.hasOwn(OWN_CARD, n) ? {
+		type: n,
+		...OWN_CARD[n](e.entity_id)
+	} : t === "thermostat" && e.domain === "climate" ? {
 		type: "thermostat",
 		entity: e.entity_id
 	} : t === "media-control" && e.domain === "media_player" ? {
@@ -34865,7 +34917,7 @@ var hk = [
 	clip: "rect(0 0 0 0)",
 	whiteSpace: "nowrap"
 }, _k = (e) => e.streaming ? "" : e.error ? "Request failed" : e.output ? "Answer ready" : "";
-function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, recent: a = !1, onForget: o, nav: s = [], onNavigate: c, showHeadings: l = !1, controlFirst: u = !0, columns: d, notice: f = "", hasMore: p = !1, total: m = 0, shown: h = 0, onMore: g, answer: b = "", preview: x = null }) {
+function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, recent: a = !1, onForget: o, nav: s = [], onNavigate: c, showHeadings: l = !1, controlFirst: u = !0, columns: d, notice: f = "", hasMore: p = !1, total: m = 0, shown: h = 0, onMore: g, answer: b = "" }) {
 	let v = (0, _.useMemo)(() => ({
 		cardResults: !0,
 		showHeadings: l,
@@ -34902,6 +34954,7 @@ function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, rece
 			targets: s,
 			onNavigate: c
 		}),
+		t ? /* @__PURE__ */ (0, B.jsx)(Waiting, { children: "Thinking..." }) : null,
 		b ? /* @__PURE__ */ (0, B.jsx)(Ou, {
 			variant: "body1",
 			"data-ai-answer": !0,
@@ -34916,7 +34969,6 @@ function vk({ output: e, streaming: t, error: n, suggestions: r, onPick: i, rece
 				isStreaming: t
 			})
 		}) : null,
-		!e && t ? /* @__PURE__ */ (0, B.jsxs)(B.Fragment, { children: [/* @__PURE__ */ (0, B.jsx)(Waiting, { children: "Thinking..." }), x] }) : null,
 		e && m > 0 ? /* @__PURE__ */ (0, B.jsxs)(oC, {
 			direction: "row",
 			spacing: 1,
@@ -37980,10 +38032,10 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history:
 			mode: r
 		});
 		let timer = TIMER_ASK.test(t), view = a.route === "search" && !a.intent, answer = r === "auto" && (a.intent !== "command" || !COMMAND_VERB.test(t)) && !view;
-		// One named device, or a timer, needs no AI. Everything else that is not a command does.
+		// One named device, a timer, or devices in a state ("which lights are on") need no AI. Everything else that is not a command does.
 		if (answer) {
-			let e = a.route === "status" || timer ? i(t) : null;
-			e && (timer || e.entityIds.length === 1) ? s("status", t, a, !1, e) : a.intent !== "question" && d(t, !0) ? s("search", t, {
+			let e = i(t);
+			e && (e.sure || (a.route === "status" || timer) && (timer || e.entityIds.length === 1)) ? s("status", t, a, !1, e) : a.intent !== "question" && d(t, !0) ? s("search", t, {
 				...a,
 				route: "search",
 				reason: "one device matches"
@@ -38031,8 +38083,9 @@ function OP({ chat: e, assist: t, hasAssist: n, askRoute: r, status: i, history:
 		s,
 		i
 	]), (0, _.useEffect)(() => {
-		// Ask AI built no card: show Assist's reply. After an escalation Assist has already answered, so reuse that.
-		if (!a || a.route !== "ask" || a.chosen || r !== "auto" || e.streaming || e.prompt !== a.text || !(e.error !== null || f && !e.answer && (e.total === 0 || e.notice && a.decision.intent === "question"))) return;
+		// No model can be asked directly: show Assist's reply. A model that was asked and failed is not asked again through Assist.
+		// After an escalation Assist has already answered, so reuse that.
+		if (!a || a.route !== "ask" || a.chosen || r !== "auto" || e.streaming || e.prompt !== a.text || !(e.error !== null || f && !e.answer && (a.escalated ? e.total === 0 : e.unavailable && (e.total === 0 || a.decision.intent === "question")))) return;
 		a.escalated ? (e.clear(), o({
 			...a,
 			route: "assist"
@@ -38187,31 +38240,70 @@ function timerText(e) {
 	})})` : ""}`;
 	return e.state === "paused" ? `${e.name} is paused${e.remaining ? `, ${e.remaining} left` : ""}` : `${e.name} is not running`;
 }
-// "running timers", "is the kitchen light timeout running": says it for one device, or lists the ones in that state.
+// Words that make a question about more than the current state, so it is left to the AI.
+var NOT_STATE = /\b(?:not|no|or|but|except|without|never|than)\b|n't\b|\bhow (?:long|much)\b/i, YES_NO = /^\s*(?:is|are)\b/i, EVERYTHING = /\b(?:any|every)(?:thing|one|body)\b/i, KIND_NAMES = {
+	battery: "batteries",
+	climate: "thermostats",
+	media: "media players"
+};
+// Words for only some devices of a domain: with several matches the states alone do not tell which are meant.
+var NARROW = /* @__PURE__ */ new Set([
+	"tv",
+	"television",
+	"telly",
+	"speaker",
+	"music",
+	"plug",
+	"outlet",
+	"sensor"
+]), listNames = (e) => e.length > AP ? `${e.slice(0, AP).join(", ")} and ${e.length - AP} more` : e.join(" and ");
+// "on" is any state but off for devices that say what they are doing ("heat", "playing").
+function inState(e, t) {
+	let n = t.k.states;
+	return (e.domain === "climate" || e.domain === "media_player") && (n?.includes("on") || n?.includes("off")) ? !LP(e) && ["off", "standby"].includes(e.state) === n.includes("off") : matchTerm(t, e).by === "state";
+}
+// "which lights are on", "are all doors locked", "is the kitchen light timeout running": says it for one device, or for the ones
+// in that state. `sure` marks an answer in which every word of the question was understood.
 function stateAnswer(e, t) {
-	let n = t.filter((e) => !xg(e)), r = [termsOf(e, !1), termsOf(e, !0)];
+	let timer = TIMER_ASK.test(e);
+	if (!timer && NOT_STATE.test(e)) return null;
+	let q = e.replace(/\bhow (?:warm|hot|cold|cool)\b/i, "the temperature").replace(/\bhow humid\b/i, "the humidity"), n = t.filter((e) => !xg(e)), r = [termsOf(q, !1), termsOf(q, !0)];
 	for (let t of r) {
-		let r = (e) => e.k && !e.k.domains, i = t.filter(r), a = t.filter((e) => !r(e)), o = a.findLast((e) => e.k?.domains), s = {
+		let r = (e) => e.k && !e.k.domains, i = t.filter(r), a = t.filter((e) => !r(e)), o = a.findLast((e) => e.k?.domains), asked = i.flatMap((e) => e.k.states ?? []), s = {
 			terms: a,
-			hits: rankTerms(a, a.map((e) => e.w).join(" "), n, !0).filter((e) => e.typed)
+			hits: rankTerms(a, a.map((e) => e.w).join(" "), n, !0).filter((e) => e.typed && (e.entity.domain === "lock" ? !asked.some((e) => e === "open" || e === "closed") : !asked.some((e) => e === "locked" || e === "unlocked")))
 		};
 		if (!o || s.hits.length === 0) continue;
-		let c = s.hits.length === 1 ? s.hits[0].entity : rankWinner(s);
+		let all = s.hits.map((e) => e.entity), c = all.length === 1 ? all[0] : rankWinner(s), yes = YES_NO.test(e), fits = (e) => i.every((t) => inState(e, t));
 		if (c) return {
-			sentences: [i.length === 0 || !/^\s*(?:is|are)\b/i.test(e) ? BP(c) : `${i.every((e) => matchTerm(e, c).score === 1) ? "Yes" : "No"}, ${BP(c)}`],
+			sure: i.length > 0 || q !== e || o.k.states !== void 0,
+			sentences: [i.length === 0 || !yes ? BP(c) : `${fits(c) ? "Yes" : "No"}, ${BP(c)}`],
 			entityIds: [c.entity_id]
 		};
-		if (i.length === 0) continue;
-		let l = s.hits.map((e) => e.entity).filter((e) => i.every((t) => matchTerm(t, e).by === "state")), u = i.map((e) => e.k.label).join(" and ");
+		// "who is home", "how warm is the bedroom" with two sensors in it
+		if (i.length === 0 && (o.k.states || q !== e) && all.length <= AP) return {
+			sure: !0,
+			sentences: all.map(BP),
+			entityIds: all.map((e) => e.entity_id)
+		};
+		if (i.length === 0 || NARROW.has($6(o.w)) || all.every(LP) && !asked.includes("unavailable")) continue;
+		let every = yes && /\b(?:all|every)\b/i.test(e), l = all.filter((e) => every ? !LP(e) && !fits(e) : fits(e)), kind = `${a.every((e) => e.k?.domains) ? "" : "matching "}${KIND_NAMES[o.k.label] ?? o.k.label}`, u = i.map((e) => e.k.label).join(" and "), gone = all.filter(LP).length, silent = gone > 0 && !asked.some((e) => e === "unavailable" || e === "unknown") ? [`${gone} ${gone === 1 ? "is" : "are"} not reporting`] : [], say = every ? "No, " : yes ? "Yes, " : "";
 		return l.length === 0 ? {
-			sentences: [`None of your ${s.hits.length} ${a.every((e) => e.k?.domains) ? "" : "matching "}${o.k.label} are ${u}`],
+			sure: !0,
+			sentences: [every ? `Yes, all ${all.length - gone} ${kind} are ${u}` : `${yes ? "No, none" : "None"} of your ${all.length} ${kind} are ${u}`, ...silent],
 			entityIds: []
 		} : {
-			sentences: [...l.slice(0, AP).map(BP), ...l.length > AP ? [`and ${l.length - AP} more`] : []],
-			entityIds: l.slice(0, 8).map((e) => e.entity_id)
+			sure: !0,
+			sentences: [...l.length > AP || /\bhow many\b/i.test(e) ? [`${say}${l.length} ${kind} are ${every ? "not " : ""}${u}: ${listNames(l.map((e) => e.name))}`] : l.map((e, t) => `${t === 0 ? say : ""}${BP(e)}`), ...silent],
+			entityIds: l.slice(0, 24).map((e) => e.entity_id)
 		};
 	}
 	return null;
+}
+// The best answer from the states alone: one that understood every word, else a guess at the device that was meant.
+function localAnswer(e, t, n) {
+	let r = stateAnswer(e, t);
+	return r?.sure || TIMER_ASK.test(e) || EVERYTHING.test(e) ? r : WP(e, t, n) ?? r;
 }
 // src/answer/historyAnswer.ts
 var HISTORY_ASK = /^\s*(?:when\s+(?:did|was|were|has|have)|what\s+time\s+(?:did|was|were)|(?:when\s+was\s+)?(?:the\s+)?last\s+time|how\s+long\s+ago|how\s+long\s+(?:has|have))\b/i, HISTORY_VERBS = [
@@ -38471,7 +38563,12 @@ var XP = [
 function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDomains: a, excludeEntities: o, limit: s = 24, initialQuery: c = "", suggestions: l, results: u = "dropdown", below: d, showHeadings: f, controlFirst: p = !0, askRender: m = "direct", columns: h, recentQueries: g = 6, assistAgent: v, askRoute: y = "auto", showEvents: b }) {
 	let x = Hh(), S = Ok(), C = S !== null && !S.expanded, w = u === "dropdown", T = t === "ask", E = v !== void 0, [D, O] = (0, _.useState)(c), [sent, setSent] = (0, _.useState)(""), [k, A] = (0, _.useState)(""), [j, M] = (0, _.useState)(c), [N, P] = (0, _.useState)(0), [F, ee] = (0, _.useState)(!1), I = a8(void 0, {
 		askRender: m,
-		limit: s
+		limit: s,
+		find: {
+			domains: i,
+			excludeDomains: a,
+			excludeEntities: o
+		}
 	}), [L, te] = (0, _.useState)([]), [ne, re] = (0, _.useState)([]), ie = CN("search", g), ae = CN("ask", g), oe = JN(x, v), gt = (0, _.useCallback)((e, t = !1) => {
 		let n = zb(x.entities(), x.areas(), e, {
 			domains: i,
@@ -38491,7 +38588,7 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		assist: oe,
 		hasAssist: E,
 		askRoute: y,
-		status: (0, _.useCallback)((e) => TIMER_ASK.test(e) ? stateAnswer(e, x.entities()) : WP(e, x.entities(), x.areas()) ?? stateAnswer(e, x.entities()), [x]),
+		status: (0, _.useCallback)((e) => localAnswer(e, x.entities(), x.areas()), [x]),
 		history: (0, _.useCallback)((e) => historyAnswer(e, x), [x]),
 		found: gt,
 		direct: m === "direct"
@@ -38617,35 +38714,8 @@ function nF({ source: e, mode: t, onMode: n, compact: r, domains: i, excludeDoma
 		onMore: () => P((e) => e + s),
 		listbox: w,
 		columns: h
-	}), wait = (0, _.useMemo)(() => I.streaming && I.prompt ? zb(x.entities(), x.areas(), I.prompt, {
-		domains: i,
-		excludeDomains: a,
-		excludeEntities: o,
-		limit: Math.min(s, 4),
-		single: !0,
-		controlFirst: p,
-		includeHidden: x.includeHidden
-	}) : null, [
-		x,
-		I.streaming,
-		I.prompt,
-		i,
-		a,
-		o,
-		s,
-		p
-	]), ze = /* @__PURE__ */ (0, B.jsx)(vk, {
+	}), ze = /* @__PURE__ */ (0, B.jsx)(vk, {
 		answer: I.answer,
-		preview: wait && wait.hits.length > 0 ? /* @__PURE__ */ (0, B.jsx)(dN, {
-			result: {
-				...wait,
-				hasMore: !1
-			},
-			searching: !0,
-			suggestions: [],
-			onApply: () => void 0,
-			columns: h
-		}) : null,
 		output: I.output,
 		streaming: I.streaming,
 		error: I.error,

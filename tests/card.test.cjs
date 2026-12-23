@@ -28,11 +28,11 @@ async function until(check, what, ms = 4000) {
 	assert.fail(`timed out waiting for ${what}`);
 }
 
-async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, degraded = false, thinking, voice, pipeline = null } = {}) {
+async function open(t, { config = {}, reply = speech("query_answer", "It is a fine day"), calls = [], states = HOME, history, native = false, failed = false, thinking, voice, pipeline = null } = {}) {
 	const dom = new JSDOM("<!doctype html><body></body>", { url: "http://ha.test/", runScripts: "outside-only", pretendToBeVisual: true });
 	const { window } = dom;
 	t.after(() => window.close());
-	const log = { assist: [], pipelines: [], agents: [], plan: [], sent: [], history: [] };
+	const log = { assist: [], pipelines: [], agents: [], plan: [], sent: [], history: [], configs: [] };
 	log.ask = pipelineReply(log, reply);
 	window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
 	window.ResizeObserver = class {
@@ -41,7 +41,7 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 		unobserve() {}
 		disconnect() {}
 	};
-	if (native) window.loadCardHelpers = async () => ({ createCardElement: () => window.document.createElement("div") });
+	if (native) window.loadCardHelpers = async () => ({ createCardElement: (config) => (log.configs.push(config), window.document.createElement("div")) });
 	Object.assign(window, { fetch: async () => assert.fail("unexpected fetch"), TextDecoder, TextEncoder, Response, structuredClone });
 	voice?.(window, log);
 	window.eval(BUNDLE);
@@ -59,7 +59,8 @@ async function open(t, { config = {}, reply = speech("query_answer", "It is a fi
 			const body = JSON.parse(init.body);
 			log.sent.push(body), log.plan.push(body.message);
 			await thinking;
-			return new Response(JSON.stringify({ calls, degraded }));
+			const degraded = failed || calls.length === 0;
+			return new Response(JSON.stringify({ calls, degraded, unavailable: degraded && !failed }));
 		},
 	};
 	window.document.body.append(card);
@@ -344,13 +345,13 @@ for (const results of ["dropdown", "inline"]) {
 
 test("Ask: Enter replaces the live matches with the answer, and editing brings them back", async (t) => {
 	const card = await open(t, { states: MANY, calls: [showCards("Six lights are on.", [])] });
-	card.submit("which lights are on");
+	card.submit("why are the lights on");
 	await until(() => card.text().includes("Six lights are on."), "the AI answer");
 	assert.doesNotMatch(card.text(), /\d+ results?/);
 	card.type("twin");
 	await until(() => card.text().includes("2 results"), "live results");
 	assert.ok(!card.text().includes("Six lights are on."));
-	card.type("which lights are on");
+	card.type("why are the lights on");
 	await until(() => card.text().includes("Six lights are on."), "the same answer");
 	assert.equal(card.log.plan.length, 1);
 });
@@ -453,22 +454,39 @@ test("a command that spells out a device's name still goes to Assist", async (t)
 	await until(() => card.log.assist.length === 1, "the Assist call");
 });
 
-test("a question sends the devices to the AI once and shows its answer with the cards it picked", async (t) => {
-	let answer;
-	const calls = [showCards("Two lights are on in the bedroom.", ["light.bedroom_lamp", "light.gone", "light.bedroom_shelf"])];
-	const card = await open(t, { config: { results: "inline" }, states: MANY, calls, thinking: new Promise((r) => (answer = r)) });
-	card.submit("which bedroom lights are on");
-	await until(() => card.text().includes("Thinking..."), "the spinner");
-	assert.ok(card.has(".MuiCircularProgress-root"));
-	answer();
-	await until(() => card.text().includes("Two lights are on in the bedroom."), "the answer");
-	assert.ok(!card.has(".MuiCircularProgress-root"));
-	assert.match(card.cards(), /Bedroom lamp[^]*Bedroom shelf/);
-	assert.doesNotMatch(card.cards(), /Desk lamp|Attic/);
-	assert.deepEqual([card.log.plan.length, card.log.assist.length], [1, 0]);
-	const [{ devices, now }] = card.log.sent;
-	assert.ok(devices.includes("light.bedroom_lamp | Bedroom lamp | Bedroom | light | on"), devices.join("\n"));
-	assert.ok(now.length > 10);
+test("the matching cards show at once and stay; the AI adds its answer and only changes the cards when it picks others", async (t) => {
+	for (const [picked, after] of [
+		[["light.bedroom_lamp", "light.gone"], ["Bedroom lamp"]],
+		[[], ["Bedroom lamp", "Bedroom shelf"]],
+	]) {
+		let answer;
+		const card = await open(t, { config: { results: "inline" }, states: MANY, calls: [showCards("One is too bright.", picked)], thinking: new Promise((r) => (answer = r)) });
+		card.submit("bedroom lights");
+		await until(() => card.text().includes("Thinking..."), "the spinner");
+		await until(() => shown(card).length === 2, "the matches while it waits");
+		answer();
+		await until(() => card.text().includes("One is too bright."), "the answer");
+		assert.ok(!card.has(".MuiCircularProgress-root"));
+		assert.deepEqual(shown(card), after);
+		assert.deepEqual([card.log.plan.length, card.log.assist.length], [1, 0]);
+		const [{ devices, now }] = card.log.sent;
+		assert.ok(devices.includes("light.bedroom_lamp | Bedroom lamp | Bedroom | light | on"), devices.join("\n"));
+		assert.ok(now.length > 10);
+	}
+});
+
+test("the AI gets the 60 most relevant devices, the asked ones first and some of every kind", async (t) => {
+	const many = Array.from({ length: 100 }, (_, i) => entity(`light.l${i}`, "on", `Spot ${i}`));
+	const card = await open(t, { states: [...many, ...MANY], calls: [showCards("Fine.", [])] });
+	card.submit("why is the garage door noisy");
+	await until(() => card.text().includes("Fine."), "the answer");
+	const { devices } = card.log.sent[0];
+	assert.equal(devices.length, 60);
+	assert.match(devices[0], /garage/i);
+	assert.ok(devices.some((d) => d.startsWith("lock.front_door")));
+	card.submit("why is every spot noisy"); // 100 devices match: still room for the other kinds
+	await until(() => card.log.sent.length === 2, "the second question");
+	assert.ok(card.log.sent[1].devices.some((d) => d.startsWith("lock.front_door")));
 });
 
 test("an AI answer without cards is shown, not replaced by Assist", async (t) => {
@@ -479,15 +497,87 @@ test("an AI answer without cards is shown, not replaced by Assist", async (t) =>
 	assert.deepEqual(card.log.assist, []);
 });
 
-test("when the AI is not available a question goes to Assist and a search shows its matches", async (t) => {
-	const card = await open(t, { config: { results: "inline" }, states: MANY, degraded: true });
-	card.submit("which lights are on");
+test("without a model to ask directly, a question goes to Assist and a search shows its matches", async (t) => {
+	const card = await open(t, { config: { results: "inline" }, states: MANY });
+	card.submit("why are the lights on");
 	await until(() => card.text().includes("It is a fine day"), "the Assist answer");
 	assert.deepEqual([card.log.plan.length, card.log.assist.length], [1, 1]);
 	card.submit("bedroom lights");
-	await until(() => card.text().includes("showing search results"), "the search results");
-	assert.match(card.cards(), /Bedroom shelf/);
+	await until(() => card.text().includes("showing search results") && /Bedroom shelf/.test(card.cards()), "the search results");
 	assert.deepEqual([card.log.plan.length, card.log.assist.length], [2, 1]);
+});
+
+test("a model that was asked and failed is not asked again through Assist", async (t) => {
+	for (const query of ["why are the bedroom lights on", "why is the zzqx loud"]) {
+		const card = await open(t, { config: { results: "inline" }, states: MANY, failed: true });
+		card.submit(query);
+		await until(() => card.text().includes("showing search results"), "the notice");
+		await new Promise((r) => setTimeout(r, 300));
+		assert.deepEqual([card.log.plan.length, card.log.assist.length], [1, 0]);
+	}
+});
+
+const OPEN = MANY.map((e) => (e.entity_id === "cover.garage" ? entity("cover.garage", "open", "Garage door", { device_class: "garage" }) : e.entity_id === "light.desk" ? entity("light.desk", "off", "Desk lamp") : e));
+const PEOPLE = (a, b) => [entity("person.a", a, "Alex"), entity("person.b", b, "Sam")];
+for (const [query, states, expected] of [
+	["which lights are on", MANY, /5 lights are on: [\w ]+, [\w ]+, [\w ]+ and 2 more/],
+	["how many lights are on", OPEN, /4 lights are on/],
+	["which bedroom lights are off", MANY, /None of your 3 matching lights are off/],
+	["any doors open", MANY, /None of your 3 doors are open/],
+	["are any doors open", OPEN, /Yes, Garage door is open/],
+	["are any doors open", MANY, /No, none of your 3 doors are open/],
+	["are all the lights on", OPEN, /No, Desk lamp is off/],
+	["are all the lights on", MANY, /Yes, all 5 lights are on/],
+	["are all the doors locked", MANY, /Yes, Front door is locked/],
+	["how warm is the attic", MANY, /Attic temperature is 25 C/],
+	["which lights are on", [...MANY, entity("light.gone", "unavailable", "Porch")], /1 is not reporting/],
+	["are all the lights off", [entity("light.a", "off", "Hall"), entity("light.b", "off", "Porch"), entity("light.c", "unavailable", "Shed")], /Yes, all 2 lights are off[^]*1 is not reporting/],
+	["is the heating on", [entity("climate.a", "heat", "Hall thermostat")], /Yes, Hall thermostat is heat/],
+	["any media on", [entity("media_player.a", "playing", "Radio"), entity("media_player.b", "off", "Stereo")], /Radio is playing/],
+	["who is home", PEOPLE("home", "home"), /Alex is home[^]*Sam is home/],
+	["who is home", PEOPLE("not_home", "home"), /Sam is home/],
+]) {
+	test(`"${query}" -> ${expected.source} without Assist or AI`, async (t) => {
+		const card = await open(t, { states });
+		card.submit(query);
+		await until(() => expected.test(card.text()), "the answer");
+		assert.deepEqual([card.log.assist.length, card.log.plan.length], [0, 0]);
+	});
+}
+
+test("questions the states cannot answer still go to the AI", async (t) => {
+	for (const query of ["which lights are not on", "how long have the lights been on", "how much power do the lights use", "why are the lights on", "did I leave the lights on", "are any speakers on"]) {
+		const card = await open(t, { states: [...MANY, entity("media_player.a", "off", "Radio"), entity("media_player.b", "off", "Stereo")], calls: [showCards("From the AI.", [])], history: () => Promise.reject(new Error("no recorder")) });
+		card.submit(query);
+		await until(() => card.log.plan.length + card.log.assist.length === 1, query);
+	}
+});
+
+const CARDS = [
+	["camera.porch", { type: "picture-entity", entity: "camera.porch" }],
+	["image.map", { type: "picture-entity", entity: "image.map" }],
+	["weather.home", { type: "weather-forecast", entity: "weather.home", forecast_type: "daily" }],
+	["todo.list", { type: "todo-list", entity: "todo.list" }],
+	...["text.a", "input_text.a", "date.a", "time.a", "datetime.a", "input_datetime.a"].map((id) => [id, { type: "entities", entities: [id], show_header_toggle: false }]),
+	["remote.tv", { type: "tile", entity: "remote.tv", tap_action: { action: "toggle" }, hold_action: { action: "more-info" } }],
+];
+test("each kind of device gets the Home Assistant card that fits it", async (t) => {
+	for (const [id, expected] of CARDS) {
+		const card = await open(t, { config: { mode: "search" }, states: [entity(id, "on", "Quokka")], native: true });
+		card.type("quokka");
+		await until(() => card.log.configs.length > 0, `the card for ${id}`);
+		assert.deepEqual(JSON.parse(JSON.stringify(card.log.configs[0])), expected);
+	}
+});
+
+test("a siren asks before it switches", async (t) => {
+	const card = await open(t, { config: { mode: "search" }, states: [entity("siren.a", "off", "Quokka")], native: true });
+	card.type("quokka");
+	await until(() => card.log.configs.length > 0, "the card");
+	const { tap_action, features } = card.log.configs[0];
+	assert.equal(tap_action.action, "toggle");
+	assert.ok(tap_action.confirmation.text);
+	assert.equal(features, undefined);
 });
 
 // A microphone, speaker and Assist pipeline that hear `heard` and record what is said.
@@ -569,8 +659,9 @@ test("voice: an Assist reply and an AI answer are spoken once, after the final a
 		return card.log.said;
 	};
 	assert.deepEqual(await spoken("turn on the desk lamp", { reply: speech("action_done", "Turned on the lamp") }), ["Turned on the lamp"]);
-	assert.deepEqual(await spoken("which lights are on", { calls: [showCards("One light is on.", ["light.desk"])] }), ["One light is on."]);
-	assert.deepEqual(await spoken("which lights are on", { degraded: true }), ["It is a fine day"]);
+	assert.deepEqual(await spoken("why is the light on", { calls: [showCards("One light is on.", ["light.desk"])] }), ["One light is on."]);
+	assert.deepEqual(await spoken("why is the light on"), ["It is a fine day"]);
+	assert.deepEqual(await spoken("which lights are on"), ["Desk lamp is on"]);
 	assert.deepEqual(await spoken("unlock the front door"), ["Please confirm that on the screen."]);
 });
 

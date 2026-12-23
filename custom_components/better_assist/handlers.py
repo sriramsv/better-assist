@@ -67,7 +67,9 @@ async def handle_plan(request: web.Request, backend: Backend, user: str) -> web.
         calls, degraded = await make_answer(backend.plan_llm, body["message"], devices, now)
     else:
         calls, degraded = await make_plan(backend.plan_llm, body["message"])
-    return web.json_response({"calls": calls, "degraded": degraded}, headers=_NO_STORE)
+    # Whether a model was there to ask: if one was and failed, the card does not send the question to it again through Assist.
+    unavailable = degraded and backend.resolver.resolve() is None
+    return web.json_response({"calls": calls, "degraded": degraded, "unavailable": unavailable}, headers=_NO_STORE)
 
 
 async def handle_render(request: web.Request, backend: Backend, user: str) -> web.StreamResponse:

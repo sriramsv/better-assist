@@ -14,8 +14,8 @@ const { window } = new JSDOM("", { url: "http://ha.test/", runScripts: "outside-
 window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
 window.ResizeObserver = class {};
 Object.assign(window, { TextDecoder, TextEncoder, structuredClone, fetch() {} });
-window.eval(`${readFileSync(card, "utf8")};window.ask={zb,bP,WP,stateAnswer,historyAnswer,TIMER_ASK,COMMAND_VERB,aiDevices}`);
-const { zb, bP, WP, stateAnswer, historyAnswer, TIMER_ASK, COMMAND_VERB, aiDevices } = window.ask;
+window.eval(`${readFileSync(card, "utf8")};window.ask={zb,bP,localAnswer,historyAnswer,TIMER_ASK,COMMAND_VERB,aiDevices}`);
+const { zb, bP, localAnswer, historyAnswer, TIMER_ASK, COMMAND_VERB, aiDevices } = window.ask;
 
 const home = entities.map((e) => (running.includes(e.entity_id) ? { ...e, state: "active", finishes_at: new Date(Date.now() + 95e3).toISOString() } : e));
 const areas = [...new Set(home.flatMap((e) => (e.area ? [e.area] : [])))].map((name) => ({ id: name, name }));
@@ -27,8 +27,8 @@ function ask(query) {
 	if (past) return { route: "history", ids: past.pending.entityIds };
 	const { route, intent } = bP(query, { assist: true, mode: "auto" }), timer = TIMER_ASK.test(query);
 	if (intent === "command" && COMMAND_VERB.test(query)) return { route: "assist", ids: [] };
-	const answer = timer ? stateAnswer(query, home) : route === "status" ? WP(query, home, areas) ?? stateAnswer(query, home) : null;
-	if (answer && (timer || answer.entityIds.length === 1)) return { route: "local", ids: [...answer.entityIds] };
+	const answer = localAnswer(query, home, areas);
+	if (answer && (answer.sure || (timer || route === "status") && (timer || answer.entityIds.length === 1))) return { route: "local", ids: [...answer.entityIds] };
 	const ids = zb(home, areas, query, { limit: 4, single: true }).hits.map((h) => h.entity.entity_id);
 	return { route: ids.length > 0 ? "local" : "assist", ids, ai: intent === "question" || ids.length !== 1 };
 }

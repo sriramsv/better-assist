@@ -45,18 +45,14 @@ class Http(unittest.IsolatedAsyncioTestCase):
             content = '{"calls":[{"tool":"search_entities","args":{"query":"garage"}}]}'
             return web.json_response({"choices": [{"message": {"content": content}}]})
 
-        async def tool_ok(request: web.Request) -> web.Response:
-            body = await request.json()
-            self.bodies.append(body)
-            if "tool_choice" in body:
-                return web.Response(status=400)
-            args = '{"answer":"The Desk Lamp is on.","entity_ids":["light.desk","light.made_up","light.desk"]}'
-            call = {"type": "function", "function": {"name": "show_cards", "arguments": args}}
-            return web.json_response({"choices": [{"message": {"content": None, "tool_calls": [call]}}]})
+        async def json_ok(request: web.Request) -> web.Response:
+            self.bodies.append(await request.json())
+            content = '```json\n{"answer":"The Desk Lamp is on.","entity_ids":["light.desk","light.made_up","light.desk"]}\n```'
+            return web.json_response({"choices": [{"message": {"content": content}}]})
 
         self.bodies: list[dict] = []
         app = web.Application()
-        for name, handler in (("split", split), ("stalled", stalled_error), ("plan", plan_ok), ("tool", tool_ok)):
+        for name, handler in (("split", split), ("stalled", stalled_error), ("plan", plan_ok), ("json", json_ok)):
             app.router.add_post(f"/{name}/chat/completions", handler)
         self.runner = web.AppRunner(app)
         await self.runner.setup()
@@ -83,17 +79,15 @@ class Http(unittest.IsolatedAsyncioTestCase):
         calls, degraded = await plan.make_plan(self.client("plan", {"chat_template_kwargs": {}}), "garage")
         self.assertEqual((calls, degraded), ([{"tool": "search_entities", "args": {"query": "garage"}}], False))
 
-    async def test_answer_is_a_checked_tool_call(self) -> None:
+    async def test_answer_is_checked_and_costs_one_plain_request(self) -> None:
         devices = answer.clean_devices(["light.desk | Desk Lamp |  | light |\non", "not a device", 5])
         self.assertEqual(devices, ["light.desk | Desk Lamp | | light | on"])
-        client = self.client("tool")
-        for sent in (2, 3):  # a provider that refuses tool_choice is asked without it, and remembered
-            calls, degraded = await answer.make_answer(client, "is the desk lamp on", devices, "now")
-            args = {"answer": "The Desk Lamp is on.", "entity_ids": ["light.desk"]}
-            self.assertEqual((calls, degraded), ([{"tool": "show_cards", "args": args}], False))
-            self.assertEqual(len(self.bodies), sent)
-        self.assertEqual(self.bodies[-1]["tools"], [answer.SHOW_CARDS])
-        self.assertIn("light.desk | Desk Lamp", self.bodies[-1]["messages"][1]["content"])
+        calls, degraded = await answer.make_answer(self.client("json"), "is the desk lamp on", devices, "now")
+        args = {"answer": "The Desk Lamp is on.", "entity_ids": ["light.desk"]}
+        self.assertEqual((calls, degraded), ([{"tool": "show_cards", "args": args}], False))
+        self.assertEqual(len(self.bodies), 1)
+        self.assertNotIn("tools", self.bodies[0])  # agents with their own tools waste a step on ours
+        self.assertIn("light.desk | Desk Lamp", self.bodies[0]["messages"][1]["content"])
 
     async def test_answer_failure_is_degraded(self) -> None:
         for name in ("stalled", "plan"):  # an error, and a reply that is not a show_cards call
@@ -115,6 +109,21 @@ class Http(unittest.IsolatedAsyncioTestCase):
                 statuses.append(res.status)
         self.assertEqual(statuses, [400, 400, 200, 429])
 
+    async def test_the_card_learns_whether_a_model_was_asked(self) -> None:
+        for agent, unavailable in ((AGENT, False), (None, True)):
+            resolver = resolve.Resolver(lambda agent=agent: agent)
+            llm = self.client("stalled") if agent else resolve.LazyLlm(self.session, resolver, "plan")
+            backend = handlers.Backend(llm, llm, ratelimit.RateLimiter(3, 60), resolver)
+            app = web.Application()
+            app.router.add_post("/plan", lambda r, backend=backend: handlers.handle_plan(r, backend, "u"))
+            runner = web.AppRunner(app)
+            await runner.setup()
+            self.addAsyncCleanup(runner.cleanup)
+            await web.TCPSite(runner, "127.0.0.1", 0).start()
+            url = f"http://127.0.0.1:{runner.addresses[0][1]}/plan"
+            async with self.session.post(url, json={"message": "x", "devices": ["light.a | A"]}) as res:
+                self.assertEqual(await res.json(), {"calls": [], "degraded": True, "unavailable": unavailable})
+
 
 class OneCall(unittest.IsolatedAsyncioTestCase):
     async def test_unusable_reply_costs_one_model_call(self) -> None:
@@ -135,6 +144,15 @@ class Pure(unittest.TestCase):
         text = '<think>{hm}</think>{"name":"show_cards","arguments":{"answer":"Yes.","entity_ids":["light.a","light.b"]}}'
         self.assertEqual(answer.parse_answer(text, ["light.a | A"]), {"answer": "Yes.", "entity_ids": ["light.a"]})
         self.assertIsNone(answer.parse_answer('{"calls":[]}', ["light.a | A"]))
+        for text, want in (
+            ('show_cards(answer="I can\'t find a {hot} tub (sorry).", entity_ids=[])', ("I can't find a {hot} tub (sorry).", [])),
+            ("Sure: show_cards(entity_ids=['light.a'], answer='It is on.')", ("It is on.", ["light.a"])),
+            ('Here you go:\n{"answer":"On {now}.","entity_ids":["light.a"]}\nAnything else?', ("On {now}.", ["light.a"])),
+            ('{"answer":"The Desk is on.","entity_ids":["light.a"', ("The Desk is on.", ["light.a"])),
+            ('{"answer":"Lamp A is on.","entity_ids":[]}', ("Lamp A is on.", ["light.a"])),  # named but not listed
+        ):
+            self.assertEqual(answer.parse_answer(text, ["light.a | Lamp A"]), {"answer": want[0], "entity_ids": want[1]})
+        self.assertIsNone(answer.parse_answer("show_cards(answer=broken", ["light.a | A"]))
 
     def test_an_agent_that_answers_in_words_gets_the_cards_it_names(self) -> None:
         devices = ["light.desk | Desk Lamp | | light | on", "sensor.desk | Desk Lamp Battery | | sensor | 80", "light.am | Am | | light | on"]

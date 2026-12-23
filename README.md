@@ -9,7 +9,8 @@ Ask your home a question and get the answer with real Home Assistant cards. Bett
 | You type | You get |
 | --- | --- |
 | `desk lamp` | That lamp's card. Matches show as you type. |
-| `how warm is the bedroom` | A short answer from your AI model, with the card for it |
+| `which lights are on`, `how warm is the bedroom` | The answer at once from your devices, with their cards |
+| `why is the hallway so cold` | The matching cards at once, then a short answer from your AI model |
 | `turn off the kitchen lights` | Home Assistant's Assist does it |
 | `running timers` | What is running and how long is left |
 | `when did the garage last open` | The answer from Home Assistant's history |
@@ -52,10 +53,10 @@ Better-Assist 0.1.0 replaces Generative Dash 0.6. The IDs changed, so it install
 
 ## AI and privacy
 
-Searching needs no AI and stays in your browser. Questions go to the model behind your pipeline's conversation agent. For answers with
+Searching, and simple questions about the current state, need no AI and stay in your browser. Other questions go to the model behind your pipeline's conversation agent. For answers with
 matching cards, that agent must come from llama.cpp, OpenRouter, OpenAI or Ollama; with any other agent, its reply is shown as text.
 
-A question sends your words and a list of up to 400 devices to that AI: names, rooms and current states, including who is home. With a
+A question sends your words and a list of up to 60 devices to that AI: names, rooms and current states, including who is home. With a
 local model this stays on your network. API keys stay in Home Assistant and are never sent to the browser. To keep questions away from
 the AI, set `ask_route: assist`.
 
